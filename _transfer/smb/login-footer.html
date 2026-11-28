@@ -184,6 +184,9 @@
       list = cards.map(function (c) { return { id: parseInt(c.getAttribute('data-partner-id'), 10), text: text(c), on: c.className.indexOf('border-primary') >= 0 }; }).filter(function (a) { return a.id && a.text; });
       var cur = list.filter(function (a) { return a.on; })[0] || list[0]; if (!cur) throw new Error('empty'); addr = cur.text;
       var al = d.querySelector('main a[href*="/shop/address"][href*="address_type=delivery"]:not([href*="partner_id="])'); addHref = al ? al.getAttribute('href') : '';
+      /* 28 Nov 2026 (owner): a new address is a delivery address only - Odoo's "same as delivery" switch would also make
+         it the invoice address of the order */
+      if (addHref) addHref = /use_delivery_as_billing=/.test(addHref) ? addHref.replace(/use_delivery_as_billing=[^&]*/, 'use_delivery_as_billing=') : addHref + (addHref.indexOf('?') < 0 ? '?' : '&') + 'use_delivery_as_billing=';
       ensure(); var tm = null; new MutationObserver(function () { clearTimeout(tm); tm = setTimeout(ensure, 60); }).observe(document.body, { childList: true, subtree: true });
     }).catch(function () { /* Odoo's ordinary three steps stay */ });
   });
