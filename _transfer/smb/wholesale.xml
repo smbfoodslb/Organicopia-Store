@@ -195,7 +195,7 @@
 
 
 <div id="smbData" hidden="hidden" t-out="json.dumps(data)"/>
-<script src="/smb/wholesale.js?v=e5029baf"/>
+<script src="/smb/wholesale.js?v=9dbc1018"/>
 </body>
 </html>
 </t>
