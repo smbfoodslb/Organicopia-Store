@@ -233,7 +233,7 @@
               save.disabled = true; bad.hidden = true;
               fetch('/delivery-location?a=' + adr + '&amp;lat=' + c[0].toFixed(7) + '&amp;lng=' + c[1].toFixed(7) + '&amp;k=' + encodeURIComponent(el.getAttribute('data-c')), { credentials: 'same-origin' })
                 .then(function (r) { return r.text(); })
-                .then(function (t) { if (t.indexOf('id="smbsaved"') &lt; 0) { throw new Error('not saved'); } save.disabled = false; good.hidden = false; })
+                .then(function (t) { if (t.indexOf('&lt;div id="smb' + 'saved"') &lt; 0) { throw new Error('not saved'); } save.disabled = false; good.hidden = false; })
                 .catch(function () { save.disabled = false; fail('Could not save. Please check your connection and try again.'); });
               return;
             }
