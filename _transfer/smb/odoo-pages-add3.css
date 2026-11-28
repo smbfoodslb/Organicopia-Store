@@ -1,0 +1,2 @@
+/* 28 Nov 2026 (owner): the "Communication: S000.." line on the thank-you page repeats the order number - hidden, as on retail */
+#wrapwrap #order_reference{display:none!important}

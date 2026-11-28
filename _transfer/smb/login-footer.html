@@ -83,9 +83,11 @@
    items, the totals, where the order goes ("Deliver to", with "Change"), the note and the payment choice, and its
    button reads "Confirm order". Odoo still has its two further pages underneath (/shop/checkout, /shop/payment): they
    are passed automatically while a "Placing your order" screen is shown. The choice travels in sessionStorage key
-   smbWs = {w: payment method code, t: time} and is honoured for 10 minutes. "Change" opens Odoo's ordinary address
-   page and from there the ordinary three steps. If anything fails, the ordinary Odoo page is shown and the customer
-   finishes by hand - nothing is lost. */
+   smbWs = {w: payment method code, t: time} and is honoured for 10 minutes.
+   "Deliver to": a customer with several delivery addresses picks one from a list on this page (saved with Odoo's own
+   /shop/update_address, as the catalogue page does). "Add a new address" opens Odoo's address form (there is no other
+   form for it) and comes straight back to this page afterwards (sessionStorage key smbWsBack, 30 minutes).
+   If anything fails, the ordinary Odoo page is shown and the customer finishes by hand - nothing is lost. */
 (function () {
   var p = location.pathname, KEY = 'smbWs';
   if (p.indexOf('/shop') !== 0) return;
@@ -96,7 +98,13 @@
   var rpc = function (url, params) { return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: params }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.error) throw new Error('refused'); return j.result; }); };
   var ready = function (fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); };
   var flow = get();
+  var BK = 'smbWsBack', back = function () { try { var t = parseInt(sessionStorage.getItem(BK) || '0', 10); return t && Date.now() - t < 1800000; } catch (e) { return false; } };
 
+  if (p === '/shop/checkout' && !flow && back()) {
+    /* returning from "Add a new address": Odoo sends the customer here; the one page is the basket */
+    try { sessionStorage.removeItem(BK); } catch (e) {}
+    document.documentElement.style.visibility = 'hidden'; location.replace('/shop/cart'); return;
+  }
   if (p === '/shop/checkout' && flow) {
     ready(function () {
       var v1 = veil(), r = document.querySelector('input[name="o_delivery_radio"]'), id = r ? parseInt(r.getAttribute('data-dm-id'), 10) : 0;
@@ -124,7 +132,8 @@
   drop();
   ready(function () {
     if (!document.querySelector('.o_cart_product')) return;
-    var addr = '', note = '', pay = 'cash_on_delivery', busy = false, NK = 'smb_order_note';
+    var addr = '', list = [], addHref = '', note = '', pay = 'cash_on_delivery', busy = false, NK = 'smb_order_note';
+    try { sessionStorage.removeItem(BK); } catch (e) {}
     try { var sn = JSON.parse(sessionStorage.getItem(NK) || 'null'); if (sn && Date.now() - sn.at < 10800000) note = sn.v || ''; } catch (e) {}
     var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     var buttons = function () { return [].slice.call(document.querySelectorAll('a[name="website_sale_main_button"]')); };
@@ -135,13 +144,24 @@
       document.querySelectorAll('.o_wizard').forEach(function (w) { w.style.setProperty('display', 'none', 'important'); });
       if (document.getElementById('smbOne')) return;
       var box = document.createElement('div'); box.id = 'smbOne';
-      box.innerHTML = '<style>#smbOne{margin:14px 0 16px;padding-top:14px;border-top:1px solid #DCE1DD;font-size:14.5px;color:#16221F}#smbOne .h{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#5A6965;font-weight:600;margin:12px 0 4px}#smbOne .h:first-of-type{margin-top:0}#smbOne .a a{margin-left:8px;font-size:13px;text-decoration:underline}#smbOne textarea{font-size:14.5px}#smbOne label.r{display:flex;gap:8px;align-items:flex-start;margin:4px 0;cursor:pointer}#smbOne label.r input{margin-top:4px}#smbOne label.r small{display:block;color:#5A6965}</style>'
-        + '<div class="h">Deliver to</div><div class="a">' + esc(addr) + '<a href="/shop/checkout">Change</a></div>'
+      box.innerHTML = '<style>#smbOne{margin:14px 0 16px;padding-top:14px;border-top:1px solid #DCE1DD;font-size:14.5px;color:#16221F}#smbOne .h{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#5A6965;font-weight:600;margin:12px 0 4px}#smbOne .h:first-of-type{margin-top:0}#smbOne .a a{display:inline-block;margin-top:6px;font-size:13px;text-decoration:underline}#smbOne .a span{display:block}#smbOne select{font-size:14.5px}#smbOne textarea{font-size:14.5px}#smbOne label.r{display:flex;gap:8px;align-items:flex-start;margin:4px 0;cursor:pointer}#smbOne label.r input{margin-top:4px}#smbOne label.r small{display:block;color:#5A6965}</style>'
+        + '<div class="h">Deliver to</div><div class="a">' + (list.length > 1
+            ? '<select id="smbOneAddr" class="form-select">' + list.map(function (a) { return '<option value="' + a.id + '"' + (a.text === addr ? ' selected' : '') + '>' + esc(a.text) + '</option>'; }).join('') + '</select>'
+            : '<span>' + esc(addr) + '</span>')
+          + (addHref ? '<a id="smbOneAdd" href="' + esc(addHref) + '">Add a new address</a>' : '') + '<div id="smbOneErr" class="text-danger small" hidden></div></div>'
         + '<div class="h">Note for your order</div><textarea id="smbOneNote" class="form-control" rows="2" maxlength="500" placeholder="Delivery instructions, preferred time, anything we should know…"></textarea>'
         + '<div class="h">Payment</div>'
         + '<label class="r"><input type="radio" name="smbOnePay" value="cash_on_delivery"/><span>Pay on delivery</span></label>'
         + '<label class="r"><input type="radio" name="smbOnePay" value="whish"/><span>Whish<small>You pay by Whish to 78 879 350 after we confirm your total.</small></span></label>';
       bs[0].parentNode.insertBefore(box, bs[0]);
+      var sel = box.querySelector('#smbOneAddr'), err = box.querySelector('#smbOneErr'), add = box.querySelector('#smbOneAdd');
+      if (add) add.addEventListener('click', function () { try { sessionStorage.setItem(BK, String(Date.now())); sessionStorage.setItem(NK, JSON.stringify({ v: note, at: Date.now() })); } catch (e) {} });
+      if (sel) sel.addEventListener('change', function () {
+        var pick = list.filter(function (a) { return String(a.id) === sel.value; })[0], before = addr; if (!pick) return;
+        sel.disabled = true; err.hidden = true;
+        rpc('/shop/update_address', { partner_id: pick.id, address_type: 'delivery' }).then(function () { addr = pick.text; sel.disabled = false; })
+          .catch(function () { sel.disabled = false; addr = before; var o = list.filter(function (a) { return a.text === before; })[0]; if (o) sel.value = String(o.id); err.textContent = 'Could not change the address. Please try again.'; err.hidden = false; });
+      });
       var ta = box.querySelector('textarea'); ta.value = note; ta.addEventListener('input', function () { note = ta.value; });
       [].slice.call(box.querySelectorAll('input[name="smbOnePay"]')).forEach(function (r) { r.checked = r.value === pay; r.addEventListener('change', function () { if (r.checked) pay = r.value; }); });
     }
@@ -157,10 +177,12 @@
     }, true);
     fetch('/shop/checkout', { credentials: 'same-origin' }).then(function (r) { if (r.url.indexOf('/shop/checkout') < 0) throw new Error('no address yet'); return r.text(); }).then(function (h) {
       var d = new DOMParser().parseFromString(h, 'text/html');
-      var card = d.querySelector('#delivery_address_list .o_address_card.border-primary') || d.querySelector('#delivery_address_list .o_address_card');
-      if (!card) throw new Error('no address card');
-      var c = card.cloneNode(true); [].slice.call(c.querySelectorAll('.badge, a, button, script, style')).forEach(function (x) { x.remove(); });
-      addr = c.textContent.replace(/\s+/g, ' ').trim(); if (!addr) throw new Error('empty');
+      var cards = [].slice.call(d.querySelectorAll('#delivery_address_list .o_address_card'));
+      if (!cards.length) throw new Error('no address card');
+      var text = function (card) { var c = card.cloneNode(true); [].slice.call(c.querySelectorAll('.badge, a, button, script, style')).forEach(function (x) { x.remove(); }); return c.textContent.replace(/\s+/g, ' ').trim(); };
+      list = cards.map(function (c) { return { id: parseInt(c.getAttribute('data-partner-id'), 10), text: text(c), on: c.className.indexOf('border-primary') >= 0 }; }).filter(function (a) { return a.id && a.text; });
+      var cur = list.filter(function (a) { return a.on; })[0] || list[0]; if (!cur) throw new Error('empty'); addr = cur.text;
+      var al = d.querySelector('main a[href*="/shop/address"][href*="address_type=delivery"]:not([href*="partner_id="])'); addHref = al ? al.getAttribute('href') : '';
       ensure(); var tm = null; new MutationObserver(function () { clearTimeout(tm); tm = setTimeout(ensure, 60); }).observe(document.body, { childList: true, subtree: true });
     }).catch(function () { /* Odoo's ordinary three steps stay */ });
   });
