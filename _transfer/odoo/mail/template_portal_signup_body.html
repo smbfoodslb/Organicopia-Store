@@ -5,6 +5,50 @@
 <t t-set="mail" t-value="'info@organicopia-lb.com' if org else (object.company_id.email or 'sales@smbfoods-lb.com')"/>
 <t t-set="tint" t-value="'#123d36' if org else (object.company_id.email_secondary_color or '#123d36')"/>
 <t t-set="who" t-value="(object.name or '').strip()"/>
+<t t-if="org">
+<!-- SMB, 28 Nov 2026: Organicopia welcome email in the look of the Organicopia order email (mail.template 22) -->
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background-color:#F6E9D6;margin:0;padding:0;border-collapse:collapse;">
+<tr><td align="center" style="padding:24px 10px;">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background-color:#FFFDF9;border:1px solid #e2d4bd;border-radius:14px;border-collapse:separate;">
+<tr><td align="center" style="padding:30px 32px 6px 32px;">
+<a href="https://www.organicopia-lb.com/store" style="text-decoration:none;"><img src="https://www.organicopia-lb.com/org/email-logo.png" width="230" alt="Organicopia" style="width:230px;max-width:70%;height:auto;border:0;"/></a>
+</td></tr>
+<tr><td align="center" style="padding:14px 32px 0 32px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#7C8466;">
+Your account
+</td></tr>
+<tr><td align="center" style="padding:6px 32px 0 32px;font-family:'Gilda Display',Georgia,'Times New Roman',serif;font-size:30px;line-height:38px;color:#033649;">
+Welcome to Organicopia
+</td></tr>
+<tr><td align="center" style="padding:14px 40px 4px 40px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#033649;">
+Hello <t t-out="who.split(' ')[0]">Marc</t>, your account has been created.
+</td></tr>
+<tr><td style="padding:22px 32px 0 32px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:separate;background-color:#FBF5EA;border:1px solid #e2d4bd;border-radius:10px;">
+<tr><td align="center" style="padding:14px 18px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:22px;color:#033649;">
+<span style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#7C8466;">Your login</span><br/>
+<strong t-out="object.email or ''">mark.brown23@example.com</strong>
+</td></tr>
+</table>
+</td></tr>
+<tr><td align="center" style="padding:26px 32px 6px 32px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;"><tr>
+<td align="center" style="background-color:#033649;border-radius:999px;">
+<a t-attf-href="{{ home }}/web/login?auth_login={{ object.email }}" style="display:inline-block;padding:13px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;color:#F6E9D6;text-decoration:none;">Go to my account</a>
+</td></tr></table>
+</td></tr>
+<tr><td align="center" style="padding:10px 40px 28px 40px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:21px;color:#5b6a68;">
+In your account you can follow your orders, reorder and keep your delivery address up to date.<br/>
+Need help? Reply to this email or message us on WhatsApp at +961 70 649 386.
+</td></tr>
+<tr><td align="center" style="padding:20px 32px 22px 32px;background-color:#033649;border-radius:0 0 13px 13px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:20px;color:#F6E9D6;">
+<span style="font-family:'Gilda Display',Georgia,'Times New Roman',serif;font-size:15px;font-style:italic;">Rooted in Nature. Sourced with Intention.</span><br/>
+<a href="https://www.organicopia-lb.com/store" style="color:#EFB453;text-decoration:none;">www.organicopia-lb.com</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</t>
+<t t-else="">
 <table border="0" cellpadding="0" cellspacing="0" style="padding-top: 16px; background-color: #FFFFFF; font-family:Verdana, Arial,sans-serif; color: #454748; width: 100%; border-collapse:separate;"><tr><td align="center">
 <table border="0" cellpadding="0" cellspacing="0" width="590" style="padding: 16px; background-color: #FFFFFF; color: #454748; border-collapse:separate;">
 <tbody>
@@ -70,3 +114,4 @@
 </table>
 </td></tr>
 </table>
+</t>

@@ -9,7 +9,12 @@
        terms want Places results shown on a Google map. Map and search live in a frame, this same page with ?s=1 and no
        order or token in its address, so Google never sees the customer's link; the frame only tells this page where the
        map's centre is. The customer still places the pin and saves, and saving is unchanged. No key, Google refuses it
-       or does not answer in 12 seconds: the page falls back to the free Leaflet / OpenStreetMap map without search. -->
+       or does not answer in 12 seconds: the page falls back to the free Leaflet / OpenStreetMap map without search.
+       28 Nov 2026 (later): second way in, for a signed-in customer from My account > Addresses:
+       /delivery-location?a=<address id>. Allowed only when the address is the customer's own contact or belongs to the
+       same customer (same commercial partner). Saving in this mode is done by this page itself: the browser calls
+       ?a=..&lat=..&lng=..&k=<the session's CSRF token>, the page checks the token, the owner and that the point is in
+       Lebanon, and writes the pin on the address (same three fields as auto_location_pin.py). -->
   <html lang="en">
     <head>
       <meta charset="utf-8"/>
@@ -34,6 +39,7 @@
         #map[hidden],.gw[hidden]{display:none}
         .gw{height:56vh;min-height:320px;border-radius:12px;border:1px solid #d5e0dd;background:#e8eeec;overflow:hidden}
         .gw iframe{display:block;width:100%;height:100%;border:0}
+        .back{display:block;text-align:center;margin-top:14px;color:#123d36;font-weight:600}
         .gone{background:#fff;border:1px solid #d5e0dd;border-radius:9px;padding:16px;margin-top:30px;text-align:center}
       </style>
     </head>
@@ -42,6 +48,20 @@
       <t t-set="tok" t-value="request.params.get('t') or ''"/>
       <t t-set="order" t-value="oid.isdigit() and len(tok) &gt;= 20 and request.env['sale.order'].sudo().search([('id', '=', int(oid)), ('access_token', '=', tok), ('state', '!=', 'cancel')], limit=1)"/>
       <t t-set="open" t-value="order and order.delivery_status != 'full' and (datetime.datetime.now() - order.date_order).days &lt;= 60"/>
+      <t t-set="aid" t-value="request.params.get('a') or ''"/>
+      <t t-set="me" t-value="(not request.website.is_public_user()) and request.env.user.partner_id"/>
+      <t t-set="adr" t-value="aid.isdigit() and me and request.env['res.partner'].sudo().browse(int(aid)).exists()"/>
+      <t t-set="mine" t-value="bool(adr and (adr.id == me.id or adr.commercial_partner_id.id == me.sudo().commercial_partner_id.id))"/>
+      <t t-set="plat" t-value="request.params.get('lat') or ''"/>
+      <t t-set="plng" t-value="request.params.get('lng') or ''"/>
+      <t t-if="mine and plat and plng and len(plat) &lt; 14 and len(plng) &lt; 14 and plat.replace('.', '', 1).isdigit() and plng.replace('.', '', 1).isdigit() and request.validate_csrf(request.params.get('k') or '')">
+        <t t-set="la" t-value="round(float(plat), 7)"/>
+        <t t-set="lo" t-value="round(float(plng), 7)"/>
+        <t t-if="33.0 &lt;= la &lt;= 34.75 and 35.0 &lt;= lo &lt;= 36.7">
+          <t t-set="wrote" t-value="adr.write({'x_map_link': '%.7f, %.7f' % (la, lo), 'partner_latitude': la, 'partner_longitude': lo})"/>
+          <div id="smbsaved"/>
+        </t>
+      </t>
       <t t-set="gkey" t-value="request.env['ir.config_parameter'].sudo().get_param('smb_delivery.maps_browser_key') or ''"/>
       <t t-if="request.params.get('s') == '1'">
         <style>
@@ -123,21 +143,26 @@
       </t>
       <t t-else="">
       <div class="wrap">
-        <t t-if="not open">
+        <t t-if="aid and not mine">
+          <div class="gone">Please sign in to your account to set your delivery location.<a class="back" href="/web/login?redirect=/my/addresses">Sign in</a></div>
+        </t>
+        <t t-elif="not open and not mine">
           <div class="gone">This link is not valid any more. Please reply to our message and we will help you.</div>
         </t>
         <t t-else="">
-          <t t-set="ship" t-value="order.partner_shipping_id"/>
+          <t t-set="ship" t-value="adr if mine else order.partner_shipping_id"/>
           <t t-set="has" t-value="bool(ship.partner_latitude or ship.partner_longitude)"/>
           <h1>Where should we deliver?</h1>
-          <div class="sub">Order <t t-out="order.name"/> · <t t-out="'Organicopia' if order.website_id.id == 1 else 'SMB Foods'"/>. Move the map so the pin sits on your door, then save.</div>
+          <div class="sub" t-if="mine"><t t-out="', '.join([x for x in [ship.name, ship.street, ship.city] if x])"/>. Move the map so the pin sits on your door, then save.</div>
+          <div class="sub" t-else="">Order <t t-out="order.name"/> · <t t-out="'Organicopia' if order.website_id.id == 1 else 'SMB Foods'"/>. Move the map so the pin sits on your door, then save.</div>
           <div class="gw" id="gw" t-if="gkey"><iframe id="sf" src="/delivery-location?s=1" title="Map" referrerpolicy="origin"/></div>
-          <div id="map" t-att-hidden="'hidden' if gkey else None" t-att-data-o="order.id" t-att-data-t="tok" t-att-data-c="request.csrf_token()" t-att-data-lat="ship.partner_latitude if has else ''" t-att-data-lng="ship.partner_longitude if has else ''"/>
+          <div id="map" t-att-hidden="'hidden' if gkey else None" t-att-data-a="adr.id if mine else ''" t-att-data-o="'' if mine else order.id" t-att-data-t="'' if mine else tok" t-att-data-c="request.csrf_token()" t-att-data-lat="ship.partner_latitude if has else ''" t-att-data-lng="ship.partner_longitude if has else ''"/>
           <button type="button" class="b me" id="me">Use my current location</button>
           <button type="button" class="b ok" id="save">Save location</button>
-          <div class="msg good" id="good" t-att-hidden="None if has else 'hidden'">Location saved. Thank you! You can change it until we deliver.</div>
+          <div class="msg good" id="good" t-att-hidden="None if has else 'hidden'">Location saved. Thank you! <t t-if="mine">You can change it here at any time.</t><t t-else="">You can change it until we deliver.</t></div>
           <div class="msg bad" id="bad" hidden="hidden"/>
           <div class="hint">Not at the delivery address right now? Drag the map to the right spot instead.</div>
+          <a class="back" t-if="mine" href="/my/addresses">Back to my addresses</a>
         </t>
       </div>
       <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"/>
@@ -202,6 +227,16 @@
             var c = api.center();
             if (!moved || api.zoom() &lt; 15) { fail('Please zoom in and place the pin on your door first.'); return; }
             if (c[0] &lt; 33.0 || c[0] &gt; 34.75 || c[1] &lt; 35.0 || c[1] &gt; 36.7) { fail('We deliver in Lebanon only. Please place the pin in Lebanon.'); return; }
+            var adr = el.getAttribute('data-a');
+            if (adr) {
+              /* signed-in customer, own address: this page saves it itself (see the note at the top) */
+              save.disabled = true; bad.hidden = true;
+              fetch('/delivery-location?a=' + adr + '&amp;lat=' + c[0].toFixed(7) + '&amp;lng=' + c[1].toFixed(7) + '&amp;k=' + encodeURIComponent(el.getAttribute('data-c')), { credentials: 'same-origin' })
+                .then(function (r) { return r.text(); })
+                .then(function (t) { if (t.indexOf('id="smbsaved"') &lt; 0) { throw new Error('not saved'); } save.disabled = false; good.hidden = false; })
+                .catch(function () { save.disabled = false; fail('Could not save. Please check your connection and try again.'); });
+              return;
+            }
             var fd = new FormData();
             fd.append('csrf_token', el.getAttribute('data-c')); fd.append('x_name', 'pin'); fd.append('x_order', el.getAttribute('data-o')); fd.append('x_token', el.getAttribute('data-t'));
             fd.append('x_lat', c[0].toFixed(7)); fd.append('x_lng', c[1].toFixed(7));
