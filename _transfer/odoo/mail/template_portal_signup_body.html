@@ -1,0 +1,72 @@
+<t t-set="site" t-value="object.env['website'].sudo().get_current_website()"/>
+<t t-set="org" t-value="site.id == 1"/>
+<t t-set="brand" t-value="'Organicopia' if org else 'SMB Foods'"/>
+<t t-set="home" t-value="(site.domain or '').rstrip('/') or ('https://www.organicopia-lb.com' if org else 'https://www.smbfoods-lb.com')"/>
+<t t-set="mail" t-value="'info@organicopia-lb.com' if org else (object.company_id.email or 'sales@smbfoods-lb.com')"/>
+<t t-set="tint" t-value="'#123d36' if org else (object.company_id.email_secondary_color or '#123d36')"/>
+<t t-set="who" t-value="(object.name or '').strip()"/>
+<table border="0" cellpadding="0" cellspacing="0" style="padding-top: 16px; background-color: #FFFFFF; font-family:Verdana, Arial,sans-serif; color: #454748; width: 100%; border-collapse:separate;"><tr><td align="center">
+<table border="0" cellpadding="0" cellspacing="0" width="590" style="padding: 16px; background-color: #FFFFFF; color: #454748; border-collapse:separate;">
+<tbody>
+    <!-- HEADER: the logo and name of the website the customer signed up on (SMB, 28 Nov 2026) -->
+    <tr>
+        <td align="center" style="min-width: 590px;">
+            <table border="0" cellpadding="0" cellspacing="0" width="590" style="min-width: 590px; background-color: white; padding: 0px 8px 0px 8px; border-collapse:separate;">
+                <tr><td valign="middle">
+                    <span style="font-size: 10px;">Your Account</span><br/>
+                    <span style="font-size: 20px; font-weight: bold;">
+                        <t t-out="who">Marc Demo</t>
+                    </span>
+                </td><td valign="middle" align="right">
+                    <img t-attf-src="{{ home }}/web/image/website/{{ site.id }}/logo" style="padding: 0px; margin: 0px; height: auto; width: 110px;" t-att-alt="brand"/>
+                </td></tr>
+                <tr><td colspan="2" style="text-align:center;">
+                  <hr width="100%" style="background-color:rgb(204,204,204);border:medium none;clear:both;display:block;font-size:0px;min-height:1px;line-height:0; margin: 16px 0px 16px 0px;"/>
+                </td></tr>
+            </table>
+        </td>
+    </tr>
+    <!-- CONTENT -->
+    <tr>
+        <td align="center" style="min-width: 590px;">
+            <table border="0" cellpadding="0" cellspacing="0" width="590" style="min-width: 590px; background-color: white; padding: 0px 8px 0px 8px; border-collapse:separate;">
+                <tr><td valign="top" style="font-size: 13px;">
+                    <div>
+                        Dear <t t-out="who">Marc Demo</t>,<br/><br/>
+                        Welcome to <t t-out="brand">Organicopia</t>! Your account has been created.<br/>
+                        Your login is <strong><t t-out="object.email or ''">mark.brown23@example.com</t></strong><br/>
+                        You can open your account with this button:
+                        <div style="margin: 16px 0px 16px 0px;">
+                            <a t-attf-href="{{ home }}/web/login?auth_login={{ object.email }}" t-attf-style="background-color: {{ tint }}; padding: 8px 16px 8px 16px; text-decoration: none; color: #FFFFFF; border-radius: 5px; font-size:13px;">
+                                Go to My Account
+                            </a>
+                        </div>
+                        Thank you,<br/>
+                        The <t t-out="brand">Organicopia</t> team
+                    </div>
+                </td></tr>
+                <tr><td style="text-align:center;">
+                  <hr width="100%" style="background-color:rgb(204,204,204);border:medium none;clear:both;display:block;font-size:0px;min-height:1px;line-height:0; margin: 16px 0px 16px 0px;"/>
+                </td></tr>
+            </table>
+        </td>
+    </tr>
+    <!-- FOOTER -->
+    <tr>
+        <td align="center" style="min-width: 590px;">
+            <table border="0" cellpadding="0" cellspacing="0" width="590" style="min-width: 590px; background-color: white; font-size: 11px; padding: 0px 8px 0px 8px; border-collapse:separate;">
+                <tr><td valign="middle" align="left">
+                    <t t-out="brand">Organicopia</t>
+                </td></tr>
+                <tr><td valign="middle" align="left" style="opacity: 0.7;">
+                    <t t-out="object.company_id.phone or ''">+1 650-123-4567</t>
+                    | <a t-attf-href="mailto:{{ mail }}" style="text-decoration:none; color: #454748;"><t t-out="mail">info@yourcompany.com</t></a>
+                    | <a t-att-href="home" style="text-decoration:none; color: #454748;"><t t-out="home.split('//')[-1]">www.example.com</t></a>
+                </td></tr>
+            </table>
+        </td>
+    </tr>
+</tbody>
+</table>
+</td></tr>
+</table>

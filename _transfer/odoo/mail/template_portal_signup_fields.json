@@ -1,0 +1,2 @@
+{"subject": "Welcome to {{ object.env['website'].sudo().get_current_website().id == 1 and 'Organicopia' or 'SMB Foods' }}!",
+ "email_from": "{{ object.env['website'].sudo().get_current_website().id == 1 and '\"Organicopia\" <info@organicopia-lb.com>' or '\"SMB Foods\" <sales@smbfoods-lb.com>' }}"}
