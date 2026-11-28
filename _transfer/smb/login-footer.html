@@ -58,11 +58,13 @@
    Odoo's "Pay now" reads "Confirm order"; the pay step always shows it, whichever method is chosen. */
 (function(){
   if (location.pathname.indexOf('/shop/payment') !== 0) return;
-  function fix(){
+  function set(){
     var b = document.querySelector('[name="o_payment_submit_button"]');
-    if (!b) return;
-    var set = function(){ if (b.textContent.trim() !== 'Confirm order') b.textContent = 'Confirm order'; };
-    set(); new MutationObserver(set).observe(b, { childList: true, characterData: true, subtree: true });
+    if (b && b.textContent.trim() !== 'Confirm order') b.textContent = 'Confirm order';
+  }
+  function fix(){
+    /* Odoo rewrites the button when a method is chosen, so watch the page, not the button */
+    set(); new MutationObserver(set).observe(document.body, { childList: true, characterData: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix();
 })();
