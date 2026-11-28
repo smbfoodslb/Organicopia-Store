@@ -9,7 +9,7 @@
   "key": "smb.portal_security_page_name",
   "name": "SMB: security page heading",
   "inherit_key": "portal.portal_my_security",
-  "arch": "<data name=\"SMB: security page heading\"><!-- SMB, 28 Nov 2026 (owner): heading renamed to match the account home --><xpath expr=\"//h3[@class='my-0']\" position=\"replace\"><h3 class=\"my-0\">Password &amp; security</h3></xpath></data>"
+  "arch": "<data name=\"SMB: security page heading\"><!-- SMB, 28 Nov 2026 (owner): heading renamed to match the account home --><xpath expr=\"//h3[@class='my-0']\" position=\"replace\"><h3 class=\"my-0\">Password &amp; security</h3></xpath><!-- the browser tab read \"portal_my_security\": Odoo sets its title inside the layout call, too late for the page head --><xpath expr=\"//t[@t-call='portal.portal_layout']\" position=\"before\"><t t-set=\"additional_title\">Password &amp; security</t></xpath></data>"
  },
  {
   "key": "smb.portal_address_pin_link",

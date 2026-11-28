@@ -1,0 +1,5 @@
+/* 28 Nov 2026 (later, owner): wholesale delivery is not charged at checkout (the method's price is 0), so the Delivery
+   row and the price badge are not shown; coupons are not used on wholesale; the wishlist is hidden, so is its footer link */
+#wrapwrap tr[name="o_order_delivery"],#wrapwrap .o_wsale_delivery_price_badge{display:none!important}
+#wrapwrap .offcanvas-footer a.btn-link[href="/shop/cart"]{display:none!important}
+#wrapwrap footer a[href="/shop/wishlist"]{display:none!important}

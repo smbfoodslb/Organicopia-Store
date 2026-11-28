@@ -54,20 +54,24 @@
 
 <!-- SMB-CHECKOUT-START -->
 <script>
-/* 28 Nov 2026: wording on the wholesale checkout, carried over from the retail site. Nothing is paid online here, so
-   Odoo's "Pay now" reads "Confirm order"; the pay step always shows it, whichever method is chosen. */
+/* 28 Nov 2026: wording on the wholesale basket and checkout, carried over from the retail site.
+   - nothing is paid online here, so Odoo's "Pay now" / "Confirm" reads "Confirm order";
+   - "Taxes" in the totals reads "VAT", as in the order email;
+   - Odoo's links to its own product grid (/shop: "Continue shopping", the empty-basket "Shop" button) go to the
+     wholesale catalogue instead.
+   Odoo redraws these parts (quantity change, method chosen), so the page is watched and the fixes re-applied. */
 (function(){
-  if (location.pathname.indexOf('/shop/payment') !== 0) return;
+  if (location.pathname.indexOf('/shop') !== 0) return;
   function set(){
-    /* the phone and desktop layouts each have their own button */
     document.querySelectorAll('[name="o_payment_submit_button"]').forEach(function (b) {
       var t = b.textContent.trim(); if (t === 'Pay now' || t === 'Confirm') b.textContent = 'Confirm order';
     });
+    document.querySelectorAll('tr[name="o_order_total_taxes"] td:first-child').forEach(function (td) {
+      if (td.textContent.trim() === 'Taxes') td.textContent = 'VAT';
+    });
+    document.querySelectorAll('main a[href="/shop"]').forEach(function (l) { l.setAttribute('href', '/wholesale'); });
   }
-  function fix(){
-    /* Odoo rewrites the button when a method is chosen, so watch the page, not the button */
-    set(); new MutationObserver(set).observe(document.body, { childList: true, characterData: true, subtree: true });
-  }
+  function fix(){ set(); new MutationObserver(set).observe(document.body, { childList: true, characterData: true, subtree: true }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix();
 })();
 </script>
