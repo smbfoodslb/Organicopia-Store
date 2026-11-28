@@ -51,3 +51,20 @@
 })();
 </script>
 <!-- SMB-LOGIN-END -->
+
+<!-- SMB-CHECKOUT-START -->
+<script>
+/* 28 Nov 2026: wording on the wholesale checkout, carried over from the retail site. Nothing is paid online here, so
+   Odoo's "Pay now" reads "Confirm order"; the pay step always shows it, whichever method is chosen. */
+(function(){
+  if (location.pathname.indexOf('/shop/payment') !== 0) return;
+  function fix(){
+    var b = document.querySelector('[name="o_payment_submit_button"]');
+    if (!b) return;
+    var set = function(){ if (b.textContent.trim() !== 'Confirm order') b.textContent = 'Confirm order'; };
+    set(); new MutationObserver(set).observe(b, { childList: true, characterData: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix();
+})();
+</script>
+<!-- SMB-CHECKOUT-END -->

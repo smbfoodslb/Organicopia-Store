@@ -49,68 +49,36 @@ Need help? Reply to this email or message us on WhatsApp at +961 70 649 386.
 </table>
 </t>
 <t t-else="">
-<table border="0" cellpadding="0" cellspacing="0" style="padding-top: 16px; background-color: #FFFFFF; font-family:Verdana, Arial,sans-serif; color: #454748; width: 100%; border-collapse:separate;"><tr><td align="center">
-<table border="0" cellpadding="0" cellspacing="0" width="590" style="padding: 16px; background-color: #FFFFFF; color: #454748; border-collapse:separate;">
-<tbody>
-    <!-- HEADER: the logo and name of the website the customer signed up on (SMB, 28 Nov 2026) -->
-    <tr>
-        <td align="center" style="min-width: 590px;">
-            <table border="0" cellpadding="0" cellspacing="0" width="590" style="min-width: 590px; background-color: white; padding: 0px 8px 0px 8px; border-collapse:separate;">
-                <tr><td valign="middle">
-                    <span style="font-size: 10px;">Your Account</span><br/>
-                    <span style="font-size: 20px; font-weight: bold;">
-                        <t t-out="who">Marc Demo</t>
-                    </span>
-                </td><td valign="middle" align="right">
-                    <img t-attf-src="{{ home }}/web/image/website/{{ site.id }}/logo" style="padding: 0px; margin: 0px; height: auto; width: 110px;" t-att-alt="brand"/>
-                </td></tr>
-                <tr><td colspan="2" style="text-align:center;">
-                  <hr width="100%" style="background-color:rgb(204,204,204);border:medium none;clear:both;display:block;font-size:0px;min-height:1px;line-height:0; margin: 16px 0px 16px 0px;"/>
-                </td></tr>
-            </table>
-        </td>
-    </tr>
-    <!-- CONTENT -->
-    <tr>
-        <td align="center" style="min-width: 590px;">
-            <table border="0" cellpadding="0" cellspacing="0" width="590" style="min-width: 590px; background-color: white; padding: 0px 8px 0px 8px; border-collapse:separate;">
-                <tr><td valign="top" style="font-size: 13px;">
-                    <div>
-                        Dear <t t-out="who">Marc Demo</t>,<br/><br/>
-                        Welcome to <t t-out="brand">Organicopia</t>! Your account has been created.<br/>
-                        Your login is <strong><t t-out="object.email or ''">mark.brown23@example.com</t></strong><br/>
-                        You can open your account with this button:
-                        <div style="margin: 16px 0px 16px 0px;">
-                            <a t-attf-href="{{ home }}/web/login?auth_login={{ object.email }}" t-attf-style="background-color: {{ tint }}; padding: 8px 16px 8px 16px; text-decoration: none; color: #FFFFFF; border-radius: 5px; font-size:13px;">
-                                Go to My Account
-                            </a>
-                        </div>
-                        Thank you,<br/>
-                        The <t t-out="brand">Organicopia</t> team
-                    </div>
-                </td></tr>
-                <tr><td style="text-align:center;">
-                  <hr width="100%" style="background-color:rgb(204,204,204);border:medium none;clear:both;display:block;font-size:0px;min-height:1px;line-height:0; margin: 16px 0px 16px 0px;"/>
-                </td></tr>
-            </table>
-        </td>
-    </tr>
-    <!-- FOOTER -->
-    <tr>
-        <td align="center" style="min-width: 590px;">
-            <table border="0" cellpadding="0" cellspacing="0" width="590" style="min-width: 590px; background-color: white; font-size: 11px; padding: 0px 8px 0px 8px; border-collapse:separate;">
-                <tr><td valign="middle" align="left">
-                    <t t-out="brand">Organicopia</t>
-                </td></tr>
-                <tr><td valign="middle" align="left" style="opacity: 0.7;">
-                    <t t-out="object.company_id.phone or ''">+1 650-123-4567</t>
-                    | <a t-attf-href="mailto:{{ mail }}" style="text-decoration:none; color: #454748;"><t t-out="mail">info@yourcompany.com</t></a>
-                    | <a t-att-href="home" style="text-decoration:none; color: #454748;"><t t-out="home.split('//')[-1]">www.example.com</t></a>
-                </td></tr>
-            </table>
-        </td>
-    </tr>
-</tbody>
+<!-- SMB, 28 Nov 2026: SMB Foods welcome email in the look of the wholesale order email (mail.template 22) -->
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background-color:#eef6f4;margin:0;padding:0;border-collapse:collapse;">
+<tr><td align="center" style="padding:24px 10px;">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #cfe3df;border-radius:12px;border-collapse:separate;">
+<tr><td align="center" style="padding:28px 32px 26px 32px;background-color:#123d36;border-radius:11px 11px 0 0;">
+<a href="https://www.smbfoods-lb.com" style="text-decoration:none;"><img src="https://www.smbfoods-lb.com/smb/email-logo.png" width="120" alt="SMB - Soul Mind Body Foods" style="width:120px;height:auto;border:0;"/></a>
+<div style="padding-top:18px;font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#3fa06f;">Your account</div>
+<div style="padding-top:4px;font-family:'DM Serif Display',Georgia,'Times New Roman',serif;font-size:30px;line-height:38px;color:#b1ddd8;">Welcome to SMB Foods</div>
+</td></tr>
+<tr><td align="center" style="padding:24px 40px 4px 40px;font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#1c2b28;">
+Hello <t t-out="who.split(' ')[0]">Marc</t>, your account has been created.
+</td></tr><tr><td style="padding:22px 32px 0 32px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:separate;background-color:#eef6f4;border:1px solid #cfe3df;border-radius:8px;">
+<tr><td align="center" style="padding:14px 18px;font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:22px;color:#1c2b28;">
+<span style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#3fa06f;">Your login</span><br/>
+<strong t-out="object.email or ''">mark.brown23@example.com</strong>
+</td></tr>
+</table>
+</td></tr><tr><td align="center" style="padding:26px 32px 6px 32px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;"><tr>
+<td align="center" style="background-color:#123d36;border-radius:6px;">
+<a t-attf-href="{{ home }}/web/login?auth_login={{ object.email }}" style="display:inline-block;padding:13px 28px;font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;color:#b1ddd8;text-decoration:none;">Go to my account</a>
+</td></tr></table>
+</td></tr><tr><td align="center" style="padding:10px 40px 28px 40px;font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:21px;color:#5a6965;">
+Need help? Reply to this email or message us on WhatsApp at +961 78 879 350.
+</td></tr>
+<tr><td align="center" style="padding:20px 32px 22px 32px;background-color:#123d36;border-radius:0 0 11px 11px;font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:20px;color:#b1ddd8;">
+<span style="font-family:'DM Serif Display',Georgia,'Times New Roman',serif;font-size:17px;">Soul Mind Body Foods</span><br/>
+<a href="mailto:sales@smbfoods-lb.com" style="color:#b1ddd8;text-decoration:none;">sales@smbfoods-lb.com</a> | +961 78 879 350 | <a href="https://www.smbfoods-lb.com" style="color:#b1ddd8;text-decoration:none;">www.smbfoods-lb.com</a>
+</td></tr>
 </table>
 </td></tr>
 </table>

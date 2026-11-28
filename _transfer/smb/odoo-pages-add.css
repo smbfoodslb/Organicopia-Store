@@ -1,0 +1,7 @@
+/* 28 Nov 2026: phone fixes carried over from the retail site - the totals card had no inner padding on phones, and the
+   delivery price was cut off ("$ 3...") next to a long delivery method name */
+@media (max-width:991.98px){#wrapwrap .o_total_card>.card-body{padding:16px!important}}
+#wrapwrap .o_wsale_delivery_price_badge{white-space:nowrap;flex:0 0 auto}
+#wrapwrap .o_total_card tr[name="o_order_total_untaxed"] td:first-child{white-space:nowrap}
+/* the developer link on the sign-in page */
+#wrapwrap .oe_login_form button[value="/web/become"],#wrapwrap button[name="redirect"][value="/web/become"]{display:none!important}

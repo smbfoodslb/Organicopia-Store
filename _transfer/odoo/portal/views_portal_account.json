@@ -15,6 +15,13 @@
   "key": "smb.portal_address_pin_link",
   "name": "SMB: address card - pin location",
   "inherit_key": "portal.address_card",
-  "arch": "<data name=\"SMB: address card - pin location\"><!-- SMB, 28 Nov 2026 (owner): on My account &gt; Addresses a customer can set or change the pinned delivery location of an address (page /delivery-location?a=id). Not shown at checkout or on billing cards. --><xpath expr=\"//t[@t-out='contact']\" position=\"replace\"><div class=\"d-flex flex-column align-items-start\">$0<a t-if=\"request.httprequest.path.startswith('/my/') and address_type != 'billing'\" t-attf-href=\"/delivery-location?a={{ contact.id }}\" class=\"smb-pin order-1 mt-1 fw-semibold\" title=\"Pin this address on the map\"><i class=\"fa fa-fw fa-map-marker\"/><t t-if=\"contact.sudo().partner_latitude or contact.sudo().partner_longitude\"> Change pinned location</t><t t-else=\"\"> Pin location on map</t></a></div></xpath></data>"
+  "arch": "<data name=\"SMB: address card - pin location\"><!-- SMB, 28 Nov 2026 (owner): on My account &gt; Addresses a customer can set or change the pinned delivery location of an address (page /delivery-location?a=id). Organicopia only (owner, 28 Nov: wholesale needs no location features). Not shown at checkout or on billing cards. --><xpath expr=\"//t[@t-out='contact']\" position=\"replace\"><div class=\"d-flex flex-column align-items-start\">$0<a t-if=\"request.website.id == 1 and request.httprequest.path.startswith('/my/') and address_type != 'billing'\" t-attf-href=\"/delivery-location?a={{ contact.id }}\" class=\"smb-pin order-1 mt-1 fw-semibold\" title=\"Pin this address on the map\"><i class=\"fa fa-fw fa-map-marker\"/><t t-if=\"contact.sudo().partner_latitude or contact.sudo().partner_longitude\"> Change pinned location</t><t t-else=\"\"> Pin location on map</t></a></div></xpath></data>"
+ },
+ {
+  "key": "smb.portal_home_no_invoices",
+  "name": "SMB: account home - no Your Invoices tile",
+  "inherit_key": "portal.portal_my_home",
+  "priority": 40,
+  "arch": "<data name=\"SMB: account home - no Your Invoices tile\" priority=\"40\"><!-- SMB, 28 Nov 2026 (owner): the 'Your Invoices' tile is removed from the customer account home on both websites. The invoice pages themselves still exist. --><xpath expr=\"//t[@t-call='portal.portal_docs_entry'][t[@t-set='url'][@t-value=&quot;'/my/invoices?filterby=invoices'&quot;]]\" position=\"replace\"/></data>"
  }
 ]
