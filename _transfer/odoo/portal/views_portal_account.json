@@ -22,6 +22,6 @@
   "name": "SMB: account home - no Your Invoices tile",
   "inherit_key": "portal.portal_my_home",
   "priority": 40,
-  "arch": "<data name=\"SMB: account home - no Your Invoices tile\" priority=\"40\"><!-- SMB, 28 Nov 2026 (owner): the 'Your Invoices' tile is removed from the customer account home on both websites. The invoice pages themselves still exist. --><xpath expr=\"//t[@t-call='portal.portal_docs_entry'][t[@t-set='url'][@t-value=&quot;'/my/invoices?filterby=invoices'&quot;]]\" position=\"replace\"/></data>"
+  "arch": "<data name=\"SMB: account home - no Your Invoices tile\" priority=\"40\"><!-- SMB, 28 Nov 2026 (owner): the 'Your Invoices' tile is removed from the customer account home on both websites. The 'Invoices to pay' (overdue) alert at the top is removed too. The invoice pages themselves still exist. --><xpath expr=\"//t[@t-call='portal.portal_docs_entry'][t[@t-set='url'][@t-value=&quot;'/my/invoices?filterby=invoices'&quot;]]\" position=\"replace\"/><xpath expr=\"//t[@t-call='portal.portal_docs_entry'][t[@t-set='url'][@t-value=&quot;'/my/invoices?filterby=overdue_invoices'&quot;]]\" position=\"replace\"/></data>"
  }
 ]
