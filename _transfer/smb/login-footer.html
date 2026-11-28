@@ -59,8 +59,10 @@
 (function(){
   if (location.pathname.indexOf('/shop/payment') !== 0) return;
   function set(){
-    var b = document.querySelector('[name="o_payment_submit_button"]');
-    if (b && b.textContent.trim() !== 'Confirm order') b.textContent = 'Confirm order';
+    /* the phone and desktop layouts each have their own button */
+    document.querySelectorAll('[name="o_payment_submit_button"]').forEach(function (b) {
+      var t = b.textContent.trim(); if (t === 'Pay now' || t === 'Confirm') b.textContent = 'Confirm order';
+    });
   }
   function fix(){
     /* Odoo rewrites the button when a method is chosen, so watch the page, not the button */
