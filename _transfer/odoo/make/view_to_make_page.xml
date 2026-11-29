@@ -15,7 +15,7 @@
       <title>To make</title>
       <style>
         *{box-sizing:border-box}body{margin:0;background:#f3f3f0;color:#1d2b28;font:16px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-        .wrap{max-width:1100px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+        .wrap{max-width:1200px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
         h1{font-size:24px;margin:4px 0 2px;color:#123d36}.sub{color:#5d6f6a;font-size:14px;margin-bottom:14px}
         .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
         .chip{border:1px solid #cfd8d5;background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-weight:600;color:#34443f}
