@@ -1,5 +1,5 @@
 <t t-name="website.smb_to_make">
-  <!-- "To make" (SMB, 26 Nov 2026): one row per product on the open customer deliveries of both companies, with what is
+  <!-- "Prepare" (was "To make"; renamed by the owner 29 Nov 2026) (SMB, 26 Nov 2026): one row per product on the open customer deliveries of both companies, with what is
        ordered (by delivery date), what is on hand, what is already being made and what is left to make or to get.
        Website page /to-make, restricted to the owner (group 30) and the shop tablet (group 111). Everything is read
        with sudo and computed here; the page writes nothing. Deliveries between our own companies are left out.
@@ -12,7 +12,7 @@
       <meta charset="utf-8"/>
       <meta name="viewport" content="width=device-width, initial-scale=1"/>
       <meta name="robots" content="noindex, nofollow"/>
-      <title>To make</title>
+      <title>Prepare</title>
       <style>
         *{box-sizing:border-box}body{margin:0;background:#f3f3f0;color:#1d2b28;font:16px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
         .wrap{max-width:1200px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
@@ -81,7 +81,7 @@
           <t t-set="ra" t-value="E['ir.actions.server'].sudo().search([('name', '=', 'Route A: bring from smbfoods to SMBF')], limit=1).id"/>
           <t t-set="bring" t-value="[r for r in rows if r['bring'] &gt; 0]"/>
           <t t-set="rows" t-value="[x[3] for x in sorted([(0 if r['need'] &gt; 0 else 1, -r['need'], i, r) for i, r in enumerate(rows)])]"/>
-          <h1>To make</h1>
+          <h1>Prepare</h1>
           <div class="sub">Open customer deliveries of both companies · <t t-out="len(moves.mapped('picking_id'))"/> deliveries, <t t-out="len(rows)"/> products · <t t-out="(now + datetime.timedelta(hours=tzh)).strftime('%a %d %b, %H:%M')"/></div>
           <div t-if="owner and ra and bring" class="own" id="own" t-att-data-ra="ra">
             <div class="oh">Short in SMBF, available in smbfoods</div>
