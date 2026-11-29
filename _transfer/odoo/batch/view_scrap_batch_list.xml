@@ -1,0 +1,8 @@
+<list string="Scrap entries">
+  <field name="create_date" string="Started"/>
+  <field name="x_name"/>
+  <field name="x_company_id"/>
+  <field name="x_employee_id" string="Scrapped by"/>
+  <field name="x_reason_ids" widget="many2many_tags"/>
+  <field name="x_state" widget="badge" decoration-success="x_state == 'done'" decoration-info="x_state != 'done'"/>
+</list>

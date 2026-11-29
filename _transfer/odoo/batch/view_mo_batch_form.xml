@@ -1,0 +1,38 @@
+<form string="Manufacturing orders for several products">
+  <!-- Several manufacturing orders in one entry (SMB, 29 Nov 2026): one confirmed MO per line
+       (action_mo_batch.py). Missing components for all lines together are listed in red and the button asks first. -->
+  <header>
+    <button name="__MO_ACT__" type="action" string="Create and confirm" class="oe_highlight" invisible="x_state == 'done' or x_short"/>
+    <button name="__MO_ACT__" type="action" string="Create and confirm" class="oe_highlight" invisible="x_state == 'done' or not x_short"
+            confirm="Some components are not available (listed in red). Are you sure you want to create and confirm these manufacturing orders?"/>
+    <field name="x_state" widget="statusbar"/>
+  </header>
+  <sheet>
+    <div class="alert alert-danger" role="alert" invisible="not x_short or x_state == 'done'">
+      <strong>Components not available:</strong>
+      <field name="x_short" nolabel="1" style="white-space:pre-line"/>
+    </div>
+    <div class="oe_title"><h1><field name="x_name" readonly="1" placeholder="New manufacturing entry"/></h1></div>
+    <group>
+      <group>
+        <field name="x_company_id" required="1" readonly="x_state == 'done'" options="{'no_create': True, 'no_open': True}"/>
+        <field name="x_date_start" string="Scheduled" readonly="x_state == 'done'"/>
+        <field name="x_pin" string="Melissa's PIN" password="True" invisible="x_state == 'done' or x_pin_ok or uid != 33" placeholder="Shop tablet: needed to start orders"/>
+        <field name="x_pin_ok" invisible="1"/>
+      </group>
+      <group>
+        <field name="x_employee_id" string="Produced by" required="x_state != 'done' and uid == 33" readonly="x_state == 'done'" options="{'no_create': True, 'no_open': True}"/>
+        <field name="x_signature" widget="signature" required="x_state != 'done' and uid == 33" readonly="x_state == 'done'"/>
+      </group>
+    </group>
+    <field name="x_line_ids" readonly="x_state == 'done'">
+      <list editable="bottom">
+        <field name="x_product_id" required="1" options="{'no_create': True}" domain="[('product_tmpl_id.bom_ids', '!=', False)]"/>
+        <field name="x_qty" required="1"/>
+        <field name="x_uom_id" readonly="1"/>
+        <field name="x_mo_id" readonly="1" optional="show"/>
+      </list>
+    </field>
+    <field name="x_note" placeholder="Note (optional)"/>
+  </sheet>
+</form>

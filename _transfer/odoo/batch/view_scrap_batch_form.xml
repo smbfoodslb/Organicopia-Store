@@ -1,0 +1,40 @@
+<form string="Scrap several products">
+  <!-- Scrap several products in one entry (SMB, 29 Nov 2026): the shop tablet and the back office. Each line can have
+       its own reason; the entry's reason applies to lines without one. "Scrap all" makes one validated scrap per line
+       (action_scrap_batch.py). When some lines ask for more than is on hand, the button asks first. -->
+  <header>
+    <button name="__SCRAP_ACT__" type="action" string="Scrap all" class="oe_highlight" invisible="x_state == 'done' or x_short"/>
+    <button name="__SCRAP_ACT__" type="action" string="Scrap all" class="oe_highlight" invisible="x_state == 'done' or not x_short"
+            confirm="Some products are not in stock at the shop (listed in red). Scrap them anyway?"/>
+    <field name="x_state" widget="statusbar"/>
+  </header>
+  <sheet>
+    <div class="alert alert-danger" role="alert" invisible="not x_short or x_state == 'done'">
+      <strong>Not in stock:</strong>
+      <field name="x_short" nolabel="1" style="white-space:pre-line"/>
+    </div>
+    <div class="oe_title"><h1><field name="x_name" readonly="1" placeholder="New scrap entry"/></h1></div>
+    <group>
+      <group>
+        <field name="x_company_id" required="1" readonly="x_state == 'done'" options="{'no_create': True, 'no_open': True}"/>
+        <field name="x_reason_ids" string="Reason (for lines without one)" widget="many2many_tags" readonly="x_state == 'done'" domain="[('id', '!=', 2)]" options="{'no_create': True}"/>
+        <field name="x_date" readonly="1" invisible="x_state != 'done'"/>
+      </group>
+      <group>
+        <field name="x_employee_id" string="Scrapped by" required="x_state != 'done' and uid == 33" readonly="x_state == 'done'" options="{'no_create': True, 'no_open': True}"/>
+        <field name="x_signature" widget="signature" required="x_state != 'done' and uid == 33" readonly="x_state == 'done'"/>
+      </group>
+    </group>
+    <field name="x_line_ids" readonly="x_state == 'done'">
+      <list editable="bottom">
+        <field name="x_product_id" required="1" options="{'no_create': True}" domain="[('is_storable', '=', True)]"/>
+        <field name="x_lot_id" optional="hide" options="{'no_create': True}" domain="[('product_id', '=', x_product_id)]"/>
+        <field name="x_qty" required="1"/>
+        <field name="x_uom_id" readonly="1"/>
+        <field name="x_reason_ids" widget="many2many_tags" domain="[('id', '!=', 2)]" options="{'no_create': True}"/>
+        <field name="x_scrap_id" readonly="1" optional="show"/>
+      </list>
+    </field>
+    <field name="x_note" placeholder="Note (optional)"/>
+  </sheet>
+</form>

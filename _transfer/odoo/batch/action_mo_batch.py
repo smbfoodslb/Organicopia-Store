@@ -1,0 +1,40 @@
+# "Create and confirm" on an entry of several manufacturing orders (owner, 29 Nov 2026). One confirmed MO per line,
+# with the product's bill of materials, in the entry's company (SMBF: operation type 77, smbfoods: 55). On the shop
+# tablet (uid 33) Melissa's PIN must have been accepted on the entry (automation on x_pin) and "Produced by" and the
+# signature are required; they go on every order. Missing components are warned about on the form before this runs.
+SHOP_UID = 33
+MELISSA = 5
+PT = {3: 77, 1: 55}
+for b in records:
+    if b.x_state == 'done':
+        continue
+    if not b.x_line_ids:
+        raise UserError('Add at least one product to make.')
+    pin = False
+    if env.uid == SHOP_UID:
+        if not b.x_pin_ok:
+            raise UserError("Only Melissa can start manufacturing orders. Enter her PIN in \"Melissa's PIN\" and save.")
+        if not b.x_employee_id or not b.x_signature:
+            raise UserError('"Produced by" and the signature are needed.')
+        pin = env['hr.employee'].sudo().browse(MELISSA).pin
+    co = b.x_company_id.id or 3
+    pt = env['stock.picking.type'].browse(PT[co])
+    for l in b.x_line_ids:
+        if l.x_mo_id:
+            continue
+        p = l.x_product_id
+        if l.x_qty <= 0:
+            raise UserError('%s: the quantity must be more than zero.' % p.display_name)
+        bom = env['mrp.bom']._bom_find(p, company_id=co, picking_type=pt, bom_type='normal').get(p)
+        if not bom:
+            raise UserError('%s has no bill of materials in %s.' % (p.display_name, b.x_company_id.name))
+        vals = {'product_id': p.id, 'product_qty': l.x_qty, 'product_uom_id': p.uom_id.id, 'bom_id': bom.id, 'picking_type_id': pt.id,
+                'company_id': co, 'x_employee_id': b.x_employee_id.id or False, 'x_signature': b.x_signature or False}
+        if b.x_date_start:
+            vals['date_start'] = b.x_date_start
+        if pin:
+            vals['x_pin'] = pin
+        mo = env['mrp.production'].with_company(co).create(vals)
+        mo.action_confirm()
+        l.write({'x_mo_id': mo.id})
+    b.write({'x_state': 'done', 'x_pin_ok': False, 'x_name': 'MO entry %s' % b.id})
