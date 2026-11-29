@@ -60,3 +60,5 @@
 /* 28 Nov 2026: a coupon or points line in the cart has no quantity to edit - hide Odoo's read-only "1" box (the bin stays) */
 #wrapwrap .o_cart_product:has([data-reward-type]) .css_quantity,#wrapwrap .o_cart_product:has([data-reward-type]) input.js_quantity,#wrapwrap .o_cart_product:has([data-reward-type]) input.quantity{display:none!important}
 #wrapwrap .o_total_card tr[name="o_order_total_untaxed"] td:first-child{white-space:nowrap}
+/* 29 Nov 2026 (owner): whole pictures in the basket, as on the wholesale site - Odoo crops them to fill the square */
+#wrapwrap .o_cart_product_image img{object-fit:contain!important;aspect-ratio:1/1!important;width:64px!important;height:64px!important;max-width:64px;background:#fff}
