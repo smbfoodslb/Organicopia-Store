@@ -22,6 +22,12 @@
       return j.result;
     });
   }
+  /* the delivery's scheduled day in Beirut, as Odoo shows it (scheduled_date is stored in UTC) */
+  function bday(dt) { if (!dt) { return ''; } try { return new Date(dt.replace(' ', 'T') + 'Z').toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' }); } catch (e) { return dt.slice(0, 10); } }
+  function nice(d) { if (!d) { return ''; } var x = new Date(d + 'T12:00:00Z'); return x.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' }); }
+  function pickDay() { var el = document.getElementById('day'); return (el && el.value) || (S.run && S.run.x_date) || today(); }
+  /* ticked by default only when the delivery's date in Odoo is the day chosen at the top (owner, 29 Nov 2026) */
+  function autoTick(day) { S.stops.forEach(function (s) { s.on = s.dflt && s.sched === day; }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function dur(min) { return min >= 60 ? Math.floor(min / 60) + ' h ' + ('0' + (min % 60)).slice(-2) + ' min' : min + ' min'; }
@@ -59,7 +65,7 @@
       rpc('ir.actions.server', 'run', [[UTIL]], { context: { active_model: 'x_delivery_run' } }),
       Promise.resolve([]),
       rpc('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['confirmed', 'assigned', 'waiting']], ['sale_id', '!=', false]]],
-        { fields: ['name', 'state', 'sale_id', 'partner_id', 'company_id'], order: 'id' }),
+        { fields: ['name', 'state', 'sale_id', 'partner_id', 'company_id', 'scheduled_date'], order: 'id' }),
       rpc('res.partner', 'read', [[FLYPOST]], { fields: ['name', 'partner_latitude', 'partner_longitude'] }),
       rpc('x_delivery_run', 'search_read', [[['x_state', 'in', ['draft', 'sent']]]], { fields: ['x_name', 'x_date', 'x_who', 'x_vehicle', 'x_stop_order', 'x_state', 'x_route_code', 'x_km', 'x_minutes', 'x_stops', 'x_note', 'x_end', 'x_end_lat', 'x_end_lng'], order: 'id desc' })
     ]).then(function (r) {
@@ -111,7 +117,8 @@
               ready: allReady, invoiced: o.invoice_status === 'invoiced',
               lat: has ? c.partner_latitude : null, lng: has ? c.partner_longitude : null, pin: has ? 'saved' : 'none',
               other: other && (!S.run || other.id !== S.run.id) ? other.x_name : '',
-              on: S.run ? mine : (allReady && o.invoice_status === 'invoiced' && !other)
+              sched: bday(p.scheduled_date), dflt: allReady && o.invoice_status === 'invoiced' && !other,
+              on: S.run ? mine : (allReady && o.invoice_status === 'invoiced' && !other && bday(p.scheduled_date) === today())
             };
           });
           /* One stop for several orders (owner, 23 Nov 2026). Same delivery contact = always one stop (two companies' invoices).
@@ -367,7 +374,7 @@
       m.forEach(function (s) {
       h += '<div class="stop' + (s.on ? '' : ' off') + '"><div class="top"><input type="checkbox" data-a="tick" data-id="' + s.id + '"' + (s.on ? ' checked' : '') + '><div class="grow"><b>' + esc(s.name) + '</b> · ' + esc(s.order) + ' · $' + s.total.toFixed(2) +
         '<div class="addr">' + esc(s.addr || 'No address') + (s.phone ? ' · ' + esc(s.phone) : '') + '</div>' +
-        '<span class="tag ' + (s.ready ? 'ok">Ready' : 'warn">Not ready') + '</span>' + (s.more && s.more.length ? '<span class="tag">' + (s.more.length + 1) + ' warehouses, one delivery</span>' : '') + '<span class="tag ' + (s.invoiced ? 'ok">Invoiced' : 'warn">Not invoiced') + '</span><span class="tag">' + esc(s.company) + '</span>' + payTag(s) +
+        '<span class="tag ' + (s.ready ? 'ok">Ready' : 'warn">Not ready') + '</span>' + (s.sched ? '<span class="tag' + (s.sched < pickDay() ? ' bad">Late · was due ' : s.sched === pickDay() ? ' ok">Due ' : '">Due ') + esc(nice(s.sched)) + '</span>' : '') + (s.more && s.more.length ? '<span class="tag">' + (s.more.length + 1) + ' warehouses, one delivery</span>' : '') + '<span class="tag ' + (s.invoiced ? 'ok">Invoiced' : 'warn">Not invoiced') + '</span><span class="tag">' + esc(s.company) + '</span>' + payTag(s) +
         (s.other ? '<span class="tag warn">In ' + esc(s.other) + '</span>' : '') +
         (function () { var m = s.on && !s.fly ? members(s.g) : []; return m.length > 1 ? '<span class="tag ok">One stop with ' + esc(m.filter(function (o) { return o !== s; }).map(function (o) { return (o.name === s.name ? '' : o.name + ' ') + o.order; }).join(', ')) + '</span>' : ''; })() +
         (s.fly ? '<span class="tag bad">FlyPost</span><br>' : '<span class="tag ' + (s.pin === 'saved' ? 'ok">Pin saved' : s.pin === 'approx' ? 'warn">Pin is a guess' : 'bad">No location') + '</span><br>') +
@@ -451,7 +458,8 @@
   load().then(function () {
     el.innerHTML = '<div id="side"></div><div id="map"></div>';
     document.getElementById('side').addEventListener('click', onClick);
-    document.getElementById('side').addEventListener('change', function (e) { if (e.target.id === 'endmode') { S.end.mode = e.target.value; S.end.pick = false; S.route = null; S.saved = null; drawLine(null); endMarker(); render(); }
+    document.getElementById('side').addEventListener('change', function (e) { if (e.target.id === 'day') { if (!S.run) { autoTick(e.target.value); S.route = null; S.saved = null; drawLine(null); if (S.map && window.google) { S.stops.forEach(marker); S.fly.on = flyOrders().length > 0; marker(S.fly); } } render(); return; }
+      if (e.target.id === 'endmode') { S.end.mode = e.target.value; S.end.pick = false; S.route = null; S.saved = null; drawLine(null); endMarker(); render(); }
       if (e.target.className === 'joinsel' && e.target.value) { combine(byId(parseInt(e.target.getAttribute('data-id'), 10)), byId(parseInt(e.target.value, 10))); return; }
       if (e.target.id === 'endlast') { S.end.last = parseInt(e.target.value, 10); S.route = null; S.saved = null; drawLine(null); render(); }
       if (e.target.id === 'who') { document.getElementById('veh').value = e.target.value === '5' ? 'melissa' : e.target.value === 'owner' ? 'kangoo' : 'serge'; } });
