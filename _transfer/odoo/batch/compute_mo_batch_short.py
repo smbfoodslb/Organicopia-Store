@@ -11,7 +11,7 @@ for b in self:
             p = l.x_product_id
             if not p or not l.x_qty:
                 continue
-            bom = env['mrp.bom']._bom_find(p, company_id=co, picking_type=env['stock.picking.type'].browse(PT.get(co)), bom_type='normal').get(p)
+            bom = self.env['mrp.bom']._bom_find(p, company_id=co, picking_type=self.env['stock.picking.type'].browse(PT.get(co)), bom_type='normal').get(p)
             if not bom:
                 miss.append('%s: no bill of materials' % p.display_name)
                 continue
