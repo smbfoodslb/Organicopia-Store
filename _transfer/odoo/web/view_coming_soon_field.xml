@@ -1,0 +1,7 @@
+<data>
+  <!-- Coming soon 75 days after ordering (SMB, 29 Nov 2026): the tick on the product form, Sales tab, under the website
+       stock rules of view product.template.form.smb.web.stock. Used by the hourly scheduled action (cron_coming_soon.py). -->
+  <xpath expr="//field[@name='x_reserve_qty']" position="after">
+    <field name="x_soon_after_order"/>
+  </xpath>
+</data>
