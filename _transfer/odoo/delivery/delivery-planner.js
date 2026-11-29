@@ -26,8 +26,8 @@
   function bday(dt) { if (!dt) { return ''; } try { return new Date(dt.replace(' ', 'T') + 'Z').toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' }); } catch (e) { return dt.slice(0, 10); } }
   function nice(d) { if (!d) { return ''; } var x = new Date(d + 'T12:00:00Z'); return x.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' }); }
   function pickDay() { var el = document.getElementById('day'); return (el && el.value) || (S.run && S.run.x_date) || today(); }
-  /* ticked by default only when the delivery's date in Odoo is the day chosen at the top (owner, 29 Nov 2026) */
-  function autoTick(day) { S.stops.forEach(function (s) { s.on = s.dflt && s.sched === day; }); }
+  /* ticked by default when the delivery's date in Odoo is the day chosen at the top, or earlier (late) - owner, 29 Nov 2026 */
+  function autoTick(day) { S.stops.forEach(function (s) { s.on = s.dflt && !!s.sched && s.sched <= day; }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function dur(min) { return min >= 60 ? Math.floor(min / 60) + ' h ' + ('0' + (min % 60)).slice(-2) + ' min' : min + ' min'; }
@@ -118,7 +118,7 @@
               lat: has ? c.partner_latitude : null, lng: has ? c.partner_longitude : null, pin: has ? 'saved' : 'none',
               other: other && (!S.run || other.id !== S.run.id) ? other.x_name : '',
               sched: bday(p.scheduled_date), dflt: allReady && o.invoice_status === 'invoiced' && !other,
-              on: S.run ? mine : (allReady && o.invoice_status === 'invoiced' && !other && bday(p.scheduled_date) === today())
+              on: S.run ? mine : (allReady && o.invoice_status === 'invoiced' && !other && !!bday(p.scheduled_date) && bday(p.scheduled_date) <= today())
             };
           });
           /* One stop for several orders (owner, 23 Nov 2026). Same delivery contact = always one stop (two companies' invoices).
