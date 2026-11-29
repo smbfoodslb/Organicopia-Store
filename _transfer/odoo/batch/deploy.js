@@ -45,11 +45,11 @@ async function smbDeployBatch(RAW) {
   await mkField('x_scrap_batch', { name: 'x_short', ttype: 'text', field_description: 'Not in stock', store: false, readonly: true, depends: 'x_line_ids,x_line_ids.x_qty,x_line_ids.x_product_id,x_line_ids.x_lot_id,x_company_id,x_state', compute: await get('compute_scrap_batch_short.py') });
   await mkField('x_mo_batch', { name: 'x_short', ttype: 'text', field_description: 'Components not available', store: false, readonly: true, depends: 'x_line_ids,x_line_ids.x_qty,x_line_ids.x_product_id,x_company_id,x_state', compute: await get('compute_mo_batch_short.py') });
   out.moShort = await mkField('mrp.production', { name: 'x_short', ttype: 'text', field_description: 'Components not available', store: false, readonly: true, depends: 'state,location_src_id,move_raw_ids,move_raw_ids.product_uom_qty,move_raw_ids.product_id', compute: await get('compute_mo_short.py') });
-  // defaults, access
+  // access first (ir.default checks it), then defaults
+  for (const m of ['x_scrap_batch', 'x_scrap_batch_line', 'x_mo_batch', 'x_mo_batch_line']) { if (!(await kw('ir.model.access', 'search', [[['model_id', '=', out.m[m]], ['group_id', '=', 77]]])).length) await kw('ir.model.access', 'create', [{ name: m + '_mrp_user', model_id: out.m[m], group_id: 77, perm_read: true, perm_write: true, perm_create: true, perm_unlink: true }]); }
   for (const m of ['x_scrap_batch', 'x_mo_batch']) {
     for (const [f, v] of [['x_state', '"draft"'], ['x_company_id', '3']]) { const id = await fid(m, f); if (!(await kw('ir.default', 'search', [[['field_id', '=', id]]])).length) await kw('ir.default', 'create', [{ field_id: id, json_value: v }]); }
   }
-  for (const m of ['x_scrap_batch', 'x_scrap_batch_line', 'x_mo_batch', 'x_mo_batch_line']) { if (!(await kw('ir.model.access', 'search', [[['model_id', '=', out.m[m]], ['group_id', '=', 77]]])).length) await kw('ir.model.access', 'create', [{ name: m + '_mrp_user', model_id: out.m[m], group_id: 77, perm_read: true, perm_write: true, perm_create: true, perm_unlink: true }]); }
   // server actions + PIN automation
   const mkAct = async (name, model, code) => { let id = (await kw('ir.actions.server', 'search', [[['name', '=', name]]]))[0]; if (!id) id = await kw('ir.actions.server', 'create', [{ name, model_id: out.m[model], state: 'code', code }]); return id; };
   out.scrapAct = await mkAct('Scrap entry: scrap all', 'x_scrap_batch', await get('action_scrap_batch.py'));
