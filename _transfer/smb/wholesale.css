@@ -344,3 +344,17 @@ footer a{color:var(--band-fg)}
   .story .wrap{max-width:1320px;gap:64px}
 }
 @media (max-width:720px){ .group-head{padding:10px 14px} .group-head span{margin-left:0} }
+
+/* 29 Nov 2026 (later, owner agreed to three suggestions):
+   - the top block and the "Beyond organic" block are balanced on wide screens the same way as "Our Story": their two
+     halves sit closer together instead of at the far edges;
+   - a "Back to top" button appears once the customer has scrolled well into the long catalogue. */
+@media (min-width:961px){
+  .hero{grid-template-columns:minmax(0,640px) minmax(0,600px);justify-content:center;gap:72px}
+  .beyond{grid-template-columns:minmax(0,480px) minmax(0,760px);justify-content:center;gap:56px}
+}
+.totop{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:40;width:46px;height:46px;border-radius:50%;border:1.5px solid var(--green);background:var(--surface);color:var(--green);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.16);cursor:pointer;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .2s,transform .2s}
+.totop.show{opacity:1;pointer-events:auto;transform:none}
+.totop:hover{background:var(--green);color:#fff}
+.totop svg{width:20px;height:20px}
+@media (prefers-reduced-motion:reduce){ .totop{transition:none} }

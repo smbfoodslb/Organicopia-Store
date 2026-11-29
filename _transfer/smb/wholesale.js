@@ -271,3 +271,12 @@ if (location.hash === "#new-customer") setTimeout(openNewcust, 300);
   $("statMade").textContent = PRODUCTS.filter(isMade).length;
 })();
 applyLock(); initLocations(); renderCatalog(); renderCart(); srvRefresh();
+// 29 Nov 2026 (owner): "Back to top" on the long catalogue - shown after about one and a half screens of scrolling
+(function () {
+  const b = document.createElement("button"); b.type = "button"; b.className = "totop"; b.setAttribute("aria-label", "Back to top"); b.title = "Back to top";
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  document.body.appendChild(b);
+  const on = () => b.classList.toggle("show", window.scrollY > window.innerHeight * 1.5);
+  window.addEventListener("scroll", on, { passive: true }); on();
+  b.addEventListener("click", () => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+})();
