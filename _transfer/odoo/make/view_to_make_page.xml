@@ -22,7 +22,7 @@
         .chip.on{background:#123d36;border-color:#123d36;color:#fff}
         .tbl{background:#fff;border:1px solid #dfe5e2;border-radius:10px;overflow-x:auto}
         table{border-collapse:collapse;width:100%;min-width:760px}
-        th,td{padding:10px 10px;text-align:right;border-bottom:1px solid #eef1f0;white-space:nowrap}
+        th,td{padding:10px 10px;text-align:center;border-bottom:1px solid #eef1f0;white-space:nowrap}
         th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#5d6f6a;background:#f8faf9;position:sticky;top:0}
         th:first-child,td:first-child{text-align:left;white-space:normal;min-width:230px}
         tr.p{cursor:pointer}tr.p:hover td{background:#f8faf9}
@@ -32,6 +32,7 @@
         .z{color:#b4bfbb}.late{color:#9b1c1c;font-weight:700}
         .need{font-weight:800;font-size:18px;color:#9b1c1c}.okk{color:#1d6b3f;font-weight:700}
         .wait{color:#8a5a00}
+        thead th:last-child,tr.p td:last-child{text-align:right;width:1%;padding-left:0}
         tr.d td{background:#fbfcfb;text-align:left;white-space:normal;padding:8px 14px 12px}
         tr.d ul{margin:0;padding-left:18px}tr.d li{margin:2px 0}
         .st{font-size:12px;color:#5d6f6a}
@@ -41,7 +42,7 @@
         .oh{font-weight:700;color:#6b4a00;margin-bottom:6px}.own ul{margin:0 0 10px;padding-left:18px}
         .btn{background:#123d36;color:#fff;border:0;border-radius:8px;padding:11px 16px;font:inherit;font-weight:700}
         .btn.sec{background:#fff;color:#123d36;border:1px solid #cfd8d5}.btn[disabled]{opacity:.5}
-        .mkbtn{margin-left:10px;border:1px solid #123d36;background:#fff;color:#123d36;border-radius:7px;padding:6px 10px;font:inherit;font-size:14px;font-weight:700}
+        .mkbtn{border:1px solid #123d36;background:#fff;color:#123d36;border-radius:7px;padding:6px 10px;font:inherit;font-size:14px;font-weight:700}
         .ov{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(18,61,54,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
         .ov[hidden]{display:none}.dlg{background:#fff;border-radius:12px;padding:18px;max-width:440px;width:100%}
         .dt{font-weight:700;font-size:18px;color:#123d36;margin-bottom:10px}.dlg label{display:block;font-weight:600;margin-bottom:10px}
@@ -99,7 +100,7 @@
           <div class="tbl">
             <div t-if="not rows" class="empty">Nothing is waiting to be delivered.</div>
             <table t-else="">
-              <thead><tr><th>Product</th><th>Late</th><th>Today</th><th>Tomorrow</th><th>Later</th><th>Ordered</th><th>Awaiting</th><th>In stock</th><th>Being made</th><th>To make / get</th></tr></thead>
+              <thead><tr><th>Product</th><th>Late</th><th>Today</th><th>Tomorrow</th><th>Later</th><th>Ordered</th><th>Awaiting</th><th>In stock</th><th>Being made</th><th>To make / get</th><th></th></tr></thead>
               <tbody>
                 <t t-foreach="rows" t-as="r">
                   <tr class="p" t-att-data-need="1 if r['need'] &gt; 0 else 0" t-att-data-kind="'make' if r['bom'] else 'buy'">
@@ -112,9 +113,10 @@
                     <td t-attf-class="#{'wait' if r['wt'] else 'z'}" t-out="('+' + ('%g' % round(r['wt'], 2))) if r['wt'] else '–'"/>
                     <td><t t-out="('%g' % round(r['h3'] + r['h1'], 2))"/><div class="st">SMBF <t t-out="('%g' % round(r['h3'], 2))"/> · smbfoods <t t-out="('%g' % round(r['h1'], 2))"/></div></td>
                     <td t-attf-class="#{'' if r['mk'] else 'z'}" t-out="('%g' % round(r['mk'], 2)) if r['mk'] else '–'"/>
-                    <td><span t-if="r['need'] &gt; 0" class="need" t-out="('%g' % round(r['need'], 2))"/><span t-else="" class="okk">✓</span><button t-if="r['bom'] and r['need'] &gt; 0" type="button" class="mkbtn" t-att-data-pid="r['p'].id" t-att-data-name="r['p'].display_name" t-att-data-need="('%g' % round(r['need'], 3))" t-att-data-note="'\n'.join([n[0] + ': ' + n[1] for n in r['nt']])" t-att-data-co="3 if (r['dem3'] &gt; 0 or r['dem1'] == 0) else 1">Create MO</button></td>
+                    <td><span t-if="r['need'] &gt; 0" class="need" t-out="('%g' % round(r['need'], 2))"/><span t-else="" class="okk">✓</span></td>
+                    <td><button t-if="r['bom'] and r['need'] &gt; 0" type="button" class="mkbtn" t-att-data-pid="r['p'].id" t-att-data-name="r['p'].display_name" t-att-data-need="('%g' % round(r['need'], 3))" t-att-data-note="'\n'.join([n[0] + ': ' + n[1] for n in r['nt']])" t-att-data-co="3 if (r['dem3'] &gt; 0 or r['dem1'] == 0) else 1">Create MO</button></td>
                   </tr>
-                  <tr class="d" hidden="hidden"><td colspan="10">
+                  <tr class="d" hidden="hidden"><td colspan="11">
                     <ul>
                       <li t-foreach="[x[3] for x in sorted([(mday[m.id], m.picking_id.name or '', m.id, m) for m in r['mv']])]" t-as="m"><b t-out="('%g' % round(m.product_uom_qty, 2))"/> · <t t-out="m.picking_id.partner_id.display_name"/> · <t t-out="m.picking_id.sale_id.name"/> · <t t-out="mday[m.id].strftime('%a %d %b')"/> · <t t-out="'SMBF' if m.company_id.id == 3 else 'smbfoods'"/><span t-if="lnote.get(m.sale_line_id.id)" class="pnote">Note: <t t-out="lnote.get(m.sale_line_id.id)"/></span></li>
                       <li t-if="r['wt']" class="wait">+<t t-out="('%g' % round(r['wt'], 2))"/> on website orders not confirmed yet</li>
