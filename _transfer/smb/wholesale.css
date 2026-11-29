@@ -361,8 +361,9 @@ footer a{color:var(--band-fg)}
 
 /* 29 Nov 2026 (owner): trust bar - the gap from the end of one note to the icon of the next is the same everywhere.
    Four equal columns cannot do that because the notes differ in length, so on wide screens the notes are laid out in
-   a row with the free space shared equally between them. */
-@media (min-width:1200px){
+   a row with the free space shared equally between them. Below 1520px the four notes do not fit on one line at full
+   length, so the four equal columns stay there. */
+@media (min-width:1520px){
   .trust .wrap{display:flex;justify-content:space-between;gap:24px}
   .trust div{flex:none;justify-content:flex-start}
 }
