@@ -8,9 +8,6 @@
     <button name="action_confirm" invisible="state != 'draft' or not x_short" string="Confirm" type="object" class="oe_highlight"
             confirm="Some components are not available (listed in red). Are you sure you want to confirm this manufacturing order?"/>
   </xpath>
-  <xpath expr="//sheet" position="inside">
-    <field name="x_short" invisible="1"/>
-  </xpath>
   <xpath expr="//sheet/*[1]" position="before">
     <div class="alert alert-danger" role="alert" invisible="state != 'draft' or not x_short">
       <strong>Components not available:</strong>
