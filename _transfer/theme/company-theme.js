@@ -48,8 +48,8 @@
   }
   function countBadge() {
     if (!document.getElementById('smb-co-count-css')) { var s = document.createElement('style'); s.id = 'smb-co-count-css';
-      s.textContent = '.smb-co-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;font-size:11px;font-weight:700;line-height:1;vertical-align:middle;background:rgba(255,255,255,.28)!important;color:#fff!important}' +
-        '.smb-co-count.many{background:#d0442c!important;color:#fff!important}'; document.head.appendChild(s); }
+      s.textContent = '.o_main_navbar .o_menu_systray span.smb-co-count,.o_main_navbar span.smb-co-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;font-size:11px;font-weight:700;line-height:1;vertical-align:middle;background:rgba(255,255,255,.28)!important;color:#fff!important}' +
+        '.o_main_navbar .o_menu_systray span.smb-co-count.many,.o_main_navbar span.smb-co-count.many{background:#d0442c!important;color:#fff!important}'; document.head.appendChild(s); }
     var n = companyCount(), tg = document.querySelector('.o_main_navbar .o_switch_company_menu .dropdown-toggle'); if (!tg || !n) return;
     var b = tg.querySelector('.smb-co-count');
     if (!b) { b = document.createElement('span'); b.className = 'smb-co-count'; tg.appendChild(b); }
