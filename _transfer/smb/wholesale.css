@@ -327,3 +327,20 @@ footer a{color:var(--band-fg)}
   .chips{flex-wrap:wrap;overflow-x:visible;padding-bottom:0}
   .group{scroll-margin-top:215px}
 }
+
+/* 29 Nov 2026 (later, owner): tidying for the wider page.
+   - trust bar: each of the four notes is centred in its quarter (they sat at the left of four wide columns, which
+     looked uneven);
+   - section headings ("Everything we stock", "What earns a place", "Three steps"): the intro text sits under the
+     heading on the left instead of far away on the right;
+   - "Our Story": the block is narrower and centred, so the text and the three panels sit closer together;
+   - category headings in the catalogue: a tinted bar with a green border so each shelf stands out. */
+.section-head{flex-direction:column;align-items:flex-start;gap:10px}
+.section-head p{max-width:78ch}
+.group-head{align-items:center;background:var(--leaf-soft);border:1.5px solid var(--leaf);border-left-width:6px;border-radius:10px;padding:12px 18px;margin-bottom:18px}
+.group-head span{margin-left:auto}
+@media (min-width:961px){
+  .trust div{justify-content:center}
+  .story .wrap{max-width:1320px;gap:64px}
+}
+@media (max-width:720px){ .group-head{padding:10px 14px} .group-head span{margin-left:0} }
