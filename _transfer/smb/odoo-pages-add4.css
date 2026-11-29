@@ -1,0 +1,3 @@
+/* 29 Nov 2026 (owner): product pictures in the basket were cut to a 6:5 box (Odoo crops them to fill it), which made
+   tall packs look squeezed - show the whole picture in a square instead */
+#wrapwrap .o_cart_product_image img{object-fit:contain!important;aspect-ratio:1/1!important;width:64px!important;height:64px!important;max-width:64px;background:#fff}

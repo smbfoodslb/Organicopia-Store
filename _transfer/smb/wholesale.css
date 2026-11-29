@@ -317,3 +317,13 @@ footer a{color:var(--band-fg)}
   body.is-locked .lbl-long{display:none}
   .nav-actions .iconbtn{padding:9px 11px}
 }
+
+/* 29 Nov 2026 (owner): use the width of large screens. The page was capped at 1200px, which left wide empty margins on
+   a desktop and made the category chips scroll sideways. Now up to 1760px wide (the product grid adds cards per row by
+   itself), and on desktop the chips wrap onto a second line instead of scrolling. Phones are unchanged. */
+.wrap{max-width:1760px}
+@media (min-width:961px){
+  .wrap{padding-left:max(28px,env(safe-area-inset-left,0px));padding-right:max(28px,env(safe-area-inset-right,0px))}
+  .chips{flex-wrap:wrap;overflow-x:visible;padding-bottom:0}
+  .group{scroll-margin-top:215px}
+}
