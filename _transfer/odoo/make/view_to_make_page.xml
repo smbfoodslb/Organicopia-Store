@@ -87,13 +87,22 @@
           <t t-set="owner" t-value="30 in E.user.all_group_ids.ids"/>
           <t t-set="ra" t-value="E['ir.actions.server'].sudo().search([('name', '=', 'Route A: bring from smbfoods to SMBF')], limit=1).id"/>
           <t t-set="bring" t-value="[r for r in rows if r['bring'] &gt; 0]"/>
+          <!-- 30 Nov 2026 (owner): the same transfer also brings the components SMBF lacks for what it still has to make
+               (need3 of the made-by-us rows, exploded through the SMBF bill of materials) when smbfoods holds them.
+               Components that are themselves on the list above as ordered products are left to their own row. -->
+          <t t-set="cb" t-value="E['mrp.bom'].sudo()._bom_find(E['product.product'].sudo().browse([r['p'].id for r in rows if r['bom'] and r['need3'] &gt; 0]), company_id=3, bom_type='normal')"/>
+          <t t-set="cl" t-value="[(bl.product_id, bl.product_uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for r in rows if r['bom'] and r['need3'] &gt; 0 and cb.get(r['p']) for (bl, d) in cb[r['p']].explode(r['p'], r['p'].uom_id._compute_quantity(r['need3'], cb[r['p']].product_uom_id) / cb[r['p']].product_qty)[1] if bl.product_id.is_storable]"/>
+          <t t-set="cbring" t-value="[{'p': c, 'need': sum([x[1] for x in cl if x[0] == c]), 'h3': c.with_context(allowed_company_ids=[3]).free_qty, 'h1': c.with_context(allowed_company_ids=[1]).free_qty} for c in list(dict.fromkeys([x[0] for x in cl if x[0] not in products]))]"/>
+          <t t-set="cbring" t-value="[dict(x, bring=round(max(0, min(x['need'] - max(0, x['h3']), max(0, x['h1']))), 3)) for x in cbring]"/>
+          <t t-set="cbring" t-value="[x for x in cbring if x['bring'] &gt; 0]"/>
           <t t-set="rows" t-value="[x[3] for x in sorted([(0 if r['need'] &gt; 0 else 1, -r['need'], i, r) for i, r in enumerate(rows)])]"/>
           <h1>Prepare</h1>
           <div class="sub">Open customer deliveries of both companies · <t t-out="len(moves.mapped('picking_id'))"/> deliveries, <t t-out="len(rows)"/> products · <t t-out="(now + datetime.timedelta(hours=tzh)).strftime('%a %d %b, %H:%M')"/></div>
-          <div t-if="owner and ra and bring" class="own" id="own" t-att-data-ra="ra">
+          <div t-if="owner and ra and (bring or cbring)" class="own" id="own" t-att-data-ra="ra">
             <div class="oh">Short in SMBF, available in smbfoods</div>
             <ul>
               <li t-foreach="bring" t-as="r" t-att-data-pid="r['p'].id" t-att-data-qty="('%g' % round(r['bring'], 3))"><b t-out="('%g' % round(r['bring'], 2))"/> × <t t-out="r['p'].display_name"/> <span class="st">(SMBF needs <t t-out="('%g' % round(r['dem3'], 2))"/>, has <t t-out="('%g' % round(r['h3'], 2))"/>; smbfoods has <t t-out="('%g' % round(r['h1'], 2))"/>, needs <t t-out="('%g' % round(r['dem1'], 2))"/>)</span></li>
+              <li t-foreach="cbring" t-as="x" t-att-data-pid="x['p'].id" t-att-data-qty="('%g' % x['bring'])"><b t-out="('%g' % x['bring'])"/> <t t-out="x['p'].uom_id.name"/> × <t t-out="x['p'].display_name"/> <span class="st">(to make in SMBF: needs <t t-out="('%g' % round(x['need'], 3))"/>, has <t t-out="('%g' % round(max(0, x['h3']), 3))"/>; smbfoods has <t t-out="('%g' % round(x['h1'], 3))"/>)</span></li>
             </ul>
             <button type="button" class="btn" id="bringbtn">Bring from smbfoods</button>
             <div class="st">One transfer for everything listed: purchase order, receipt and bill in SMBF; sales order, delivery and invoice in smbfoods.</div>
@@ -182,7 +191,7 @@
           $('dno').addEventListener('click',function(){ov.hidden=true;if(run===null){location.reload();}});
           $('dok').addEventListener('click',function(){if(run){$('dok').disabled=true;$('derr').hidden=true;run();}});
           var bb=$('bringbtn');if(bb){bb.addEventListener('click',function(){var own=$('own'),items=[],txt=[];
-            Array.prototype.forEach.call(own.querySelectorAll('li'),function(li){items.push([+li.getAttribute('data-pid'),parseFloat(li.getAttribute('data-qty'))]);txt.push(li.textContent.replace(/\s*\(SMBF needs.*$/,'').replace(/\s+/g,' ').trim());});
+            Array.prototype.forEach.call(own.querySelectorAll('li'),function(li){items.push([+li.getAttribute('data-pid'),parseFloat(li.getAttribute('data-qty'))]);txt.push(li.textContent.replace(/\s*\((SMBF needs|to make in SMBF).*$/,'').replace(/\s+/g,' ').trim());});
             show('Bring from smbfoods to SMBF?',txt.join('\n')+'\n\nThis posts one invoice in smbfoods and one bill in SMBF.','Yes, bring them',false,function(){
               rpc('ir.actions.server','run',[[+own.getAttribute('data-ra')]],{context:{smb_bring:items,allowed_company_ids:[3,1]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dok').hidden=true;$('dno').textContent='Close';run=null;}).catch(fail);});});}
         })();
