@@ -8,7 +8,7 @@
   var CTX = { allowed_company_ids: [3, 1] };
   var FINISH = 1400, SEND = 1401, UTIL = 1439;
   var TOPS = {};
-  var S = { end: { mode: 'shop', last: null, lat: null, lng: null, pick: false, marker: null }, stops: [], route: null, run: null, key: '', actions: {}, pinFor: null, map: null, line: null, busy: false, msg: '', err: '' };
+  var S = { start: { mode: 'shop', first: null, lat: null, lng: null, pick: false, marker: null }, end: { mode: 'shop', last: null, lat: null, lng: null, pick: false, marker: null }, stops: [], route: null, run: null, key: '', actions: {}, pinFor: null, map: null, line: null, busy: false, msg: '', err: '' };
   var el = document.getElementById('planner');
 
   function rpc(model, method, args, kwargs) {
@@ -67,7 +67,7 @@
       rpc('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['confirmed', 'assigned', 'waiting']], ['sale_id', '!=', false]]],
         { fields: ['name', 'state', 'sale_id', 'partner_id', 'company_id', 'scheduled_date'], order: 'id' }),
       rpc('res.partner', 'read', [[FLYPOST]], { fields: ['name', 'partner_latitude', 'partner_longitude'] }),
-      rpc('x_delivery_run', 'search_read', [[['x_state', 'in', ['draft', 'sent']]]], { fields: ['x_name', 'x_date', 'x_who', 'x_vehicle', 'x_stop_order', 'x_state', 'x_route_code', 'x_km', 'x_minutes', 'x_stops', 'x_note', 'x_end', 'x_end_lat', 'x_end_lng'], order: 'id desc' })
+      rpc('x_delivery_run', 'search_read', [[['x_state', 'in', ['draft', 'sent']]]], { fields: ['x_name', 'x_date', 'x_who', 'x_vehicle', 'x_stop_order', 'x_state', 'x_route_code', 'x_km', 'x_minutes', 'x_stops', 'x_note', 'x_end', 'x_end_lat', 'x_end_lng', 'x_start', 'x_start_lat', 'x_start_lng'], order: 'id desc' })
     ]).then(function (r) {
       S.key = (r[0] && r[0].infos && r[0].infos.key) || '';
       S.runs = r[4];
@@ -79,6 +79,8 @@
       var saved = [], savedGroup = {};
       if (S.run) { try { JSON.parse(S.run.x_stop_order || '[]').forEach(function (p) { saved.push(p.picking); savedGroup[p.picking] = p.picking; (p.orders || []).forEach(function (q) { saved.push(q.picking); }); (p.group || []).forEach(function (q) { saved.push(q.picking); savedGroup[q.picking] = p.picking; }); }); } catch (e) { } }
       if (S.run && S.run.x_end) { S.end.mode = S.run.x_end; if (S.run.x_end === 'other') { S.end.lat = S.run.x_end_lat; S.end.lng = S.run.x_end_lng; } if (S.run.x_end === 'last' && saved.length) { try { var so = JSON.parse(S.run.x_stop_order || '[]'); S.end.last = so[so.length - 1].picking; } catch (e) { } } }
+      /* where the run starts (owner, 30 Nov 2026): at the shop, at a first delivery and then the shop, or at another place */
+      if (S.run && S.run.x_start) { S.start.mode = S.run.x_start; if (S.run.x_start === 'other') { S.start.lat = S.run.x_start_lat; S.start.lng = S.run.x_start_lng; } if (S.run.x_start === 'first') { try { S.start.first = JSON.parse(S.run.x_stop_order || '[]')[0].picking; } catch (e) { S.start.mode = 'shop'; } } }
       if (!picks.length) { return []; }
       return rpc('sale.order', 'read', [picks.map(function (p) { return p.sale_id[0]; })], { fields: ['name', 'carrier_id', 'invoice_status', 'amount_total', 'website_id', 'x_delivered_by', 'pricelist_id', 'x_flypost_handed', 'x_collect', 'x_amount_open', 'x_collect_amount'] }).then(function (orders) {
         var om = {}; orders.forEach(function (o) { om[o.id] = o; });
@@ -200,8 +202,8 @@
     S.map.fitBounds(b, 60);
   }
   function drawLine(encoded) {
-    if (S.line) { S.line.setMap(null); S.line = null; }
-    if (encoded) { S.line = new google.maps.Polyline({ map: S.map, path: google.maps.geometry.encoding.decodePath(encoded), strokeColor: '#3fa06f', strokeWeight: 5, strokeOpacity: 0.85 }); }
+    (S.line || []).forEach(function (l) { l.setMap(null); }); S.line = null;
+    if (encoded) { S.line = [].concat(encoded).filter(Boolean).map(function (e) { return new google.maps.Polyline({ map: S.map, path: google.maps.geometry.encoding.decodePath(e), strokeColor: '#3fa06f', strokeWeight: 5, strokeOpacity: 0.85 }); }); }
     S.stops.forEach(marker); S.fly.on = flyOrders().length > 0; marker(S.fly);
   }
   function flyOrders() { return S.stops.filter(function (s) { return s.on && s.fly; }); }
@@ -242,11 +244,11 @@
       .catch(function (e) { S.err = 'Not changed: ' + e.message; render(); });
   }
 
-  function compute(ids, optimize) {
+  function core(origin, ids, optimize) {
     var pt = function (p) { return { location: { latLng: { latitude: p.lat, longitude: p.lng } } }; };
     var mid = ids.slice(), dest = endPoint(ids), lastId = S.end.mode === 'last' ? mid.pop() : null;
     optimize = !!optimize && mid.length > 1;
-    var body = { origin: pt(SHOP), destination: pt(dest), intermediates: mid.map(function (id) { return pt(byId(id)); }), travelMode: 'DRIVE', optimizeWaypointOrder: optimize };
+    var body = { origin: pt(origin), destination: pt(dest), intermediates: mid.map(function (id) { return pt(byId(id)); }), travelMode: 'DRIVE', optimizeWaypointOrder: optimize };
     return fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': S.key, 'X-Goog-FieldMask': 'routes.optimizedIntermediateWaypointIndex,routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.distanceMeters,routes.legs.duration' },
@@ -260,7 +262,35 @@
       };
     });
   }
+  /* Start at a first delivery: that stop -> the shop (fixed second point, the rest is loaded there) -> the other stops in the best order.
+     Two requests, so Google cannot move the shop to another place in the order. */
+  function compute(ids, optimize) {
+    if (S.start.mode === 'other') { return core({ lat: S.start.lat, lng: S.start.lng }, ids, optimize); }
+    if (S.start.mode !== 'first') { return core(SHOP, ids, optimize); }
+    var first = ids[0], rest = ids.slice(1);
+    var keep = S.end, a, hop;
+    S.end = { mode: 'other', lat: SHOP.lat, lng: SHOP.lng };
+    try { a = core(byId(first), [], false); } finally { S.end = keep; }
+    return a.then(function (A) {
+      hop = A.legs[0] || { km: A.km, minutes: A.minutes }; hop.line = A.line;
+      return (rest.length || S.end.mode === 'other') ? core(SHOP, rest, optimize) : { order: [], km: 0, minutes: 0, line: null, legs: [] };
+    }).then(function (B) {
+      return { order: [first].concat(B.order), km: hop.km + B.km, minutes: hop.minutes + B.minutes, line: [hop.line, B.line], legs: [null].concat(B.legs), hop: hop };
+    });
+  }
+  function startPoint() {
+    if (S.start.mode === 'first' && S.route && S.route.order.length) { return byId(S.route.order[0]); }
+    if (S.start.mode === 'other' && S.start.lat != null) { return { lat: S.start.lat, lng: S.start.lng }; }
+    return SHOP;
+  }
+  function startMarker() {
+    if (S.start.marker) { S.start.marker.setMap(null); S.start.marker = null; }
+    if (S.start.mode !== 'other' || S.start.lat == null || !S.map) { return; }
+    S.start.marker = new google.maps.Marker({ map: S.map, position: { lat: S.start.lat, lng: S.start.lng }, title: 'Run starts here', label: { text: 'A', color: '#fff', fontWeight: '700' },
+      icon: { path: google.maps.SymbolPath.CIRCLE, scale: 13, fillColor: '#a05a3f', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } });
+  }
   function endPoint(ids) {
+    if (S.start.mode === 'first') { ids = ids.filter(function (id) { return id !== S.start.first; }); }
     if (S.end.mode === 'last' && ids.length) { return byId(ids[ids.length - 1]); }
     if (S.end.mode === 'other' && S.end.lat != null) { return { lat: S.end.lat, lng: S.end.lng }; }
     return SHOP;
@@ -282,14 +312,17 @@
     if (missing.length) { S.err = 'No location yet for: ' + missing.map(names).join(', ') + '. Press "Set pin" on the stop, then click its place on the map.'; return render(); }
     if (list.length > MAX_STOPS) { S.err = 'A run can hold ' + MAX_STOPS + ' stops (the limit of one Google Maps link). Untick ' + (list.length - MAX_STOPS) + ' and plan them as a second run.'; return render(); }
     if (S.end.mode === 'other' && S.end.lat == null) { S.err = 'Set where the run ends: press "Set end point", then click the place on the map.'; return render(); }
+    if (S.start.mode === 'other' && S.start.lat == null) { S.err = 'Set where the run starts: press "Set start point", then click the place on the map.'; return render(); }
+    if (S.start.mode === 'first' && !list.some(function (s) { return s.id === S.start.first; })) { S.err = 'Choose the first delivery under "Run starts".'; return render(); }
     var ids = keepOrder && S.route ? S.route.order.slice() : list.map(function (s) { return s.id; });
     if (S.end.mode === 'last') {
       if (keepOrder) { S.end.last = ids[ids.length - 1]; }
       else {
-        if (ids.indexOf(S.end.last) < 0) { S.end.last = list.slice().sort(function (a, b) { return far(b) - far(a); })[0].id; }
+        if (ids.indexOf(S.end.last) < 0 || (S.start.mode === 'first' && S.end.last === S.start.first && list.length > 1)) { S.end.last = list.filter(function (s) { return S.start.mode !== 'first' || s.id !== S.start.first || list.length === 1; }).sort(function (a, b) { return far(b) - far(a); })[0].id; }
         ids.splice(ids.indexOf(S.end.last), 1); ids.push(S.end.last);
       }
     }
+    if (S.start.mode === 'first' && !keepOrder) { ids.splice(ids.indexOf(S.start.first), 1); ids.unshift(S.start.first); }
     S.busy = true; render();
     var base = keepOrder ? Promise.resolve(S.route && S.route.base) : compute(ids, false);
     base.then(function (b) {
@@ -305,8 +338,10 @@
   }
   function routeUrl() {
     var p = function (s) { return s.lat.toFixed(6) + ',' + s.lng.toFixed(6); };
-    var way = S.end.mode === 'last' ? S.route.order.slice(0, -1) : S.route.order;
-    return 'https://www.google.com/maps/dir/?api=1&origin=' + p(SHOP) + '&destination=' + p(endPoint(S.route.order)) + '&travelmode=driving' + (way.length ? '&waypoints=' + encodeURIComponent(way.map(function (id) { return p(byId(id)); }).join('|')) : '');
+    var first = S.start.mode === 'first', rest = first ? S.route.order.slice(1) : S.route.order;
+    var way = (S.end.mode === 'last' ? rest.slice(0, -1) : rest).map(byId);
+    if (first && (rest.length || S.end.mode === 'other')) { way.unshift(SHOP); }
+    return 'https://www.google.com/maps/dir/?api=1&origin=' + p(startPoint()) + '&destination=' + p(endPoint(S.route.order)) + '&travelmode=driving' + (way.length ? '&waypoints=' + encodeURIComponent(way.map(p).join('|')) : '');
   }
   function runAction(name, id) {
     return rpc('ir.actions.server', 'run', [[name]], { context: { active_model: 'x_delivery_run', active_id: id, active_ids: [id] } });
@@ -317,6 +352,8 @@
     S.msg = ''; S.err = '';
     if (approx.length) { S.err = 'Confirm the pin first for: ' + approx.map(names).join(', ') + ' (orange pins are Google\'s guess from the address).'; return render(); }
     var vals = {
+      x_start: S.start.mode, x_start_lat: startPoint().lat, x_start_lng: startPoint().lng,
+      x_start_label: S.start.mode === 'first' ? 'Starts at the first delivery, then the shop: ' + names(byId(S.route.order[0])) : S.start.mode === 'other' ? 'Starts at another location' : 'At the shop',
       x_end: S.end.mode, x_end_lat: endPoint(S.route.order).lat, x_end_lng: endPoint(S.route.order).lng,
       x_end_label: S.end.mode === 'last' ? 'Ends at the last delivery: ' + names(byId(S.route.order[S.route.order.length - 1])) : S.end.mode === 'other' ? 'Ends at another location' : 'Back at the shop',
       x_date: day, x_who: who, x_vehicle: veh, x_stops: S.route.order.length, x_km: Math.round(S.route.km * 10) / 10, x_minutes: S.route.minutes, x_route_url: routeUrl(),
@@ -348,9 +385,18 @@
     else if (S.runs && S.runs.length) { h += '<div class="box">Open runs: ' + S.runs.map(function (r) { return '<a href="?run=' + r.id + '">' + esc(r.x_name) + '</a>'; }).join(' · ') + '</div>'; }
     h += '<div class="row" style="margin-top:12px"><label>Date<input type="date" id="day" value="' + esc(day) + '"></label><label>Driver<select id="who">' + opt('7', 'Serge', who) + opt('5', 'Melissa', who) + opt('owner', 'Mustafa', who) + '</select></label>' +
       '<label>Vehicle<select id="veh">' + opt('serge', "Serge's", veh) + opt('melissa', "Melissa's", veh) + opt('kangoo', 'SMBF Kangoo', veh) + '</select></label></div>';
+    h += '<div class="row"><label>Run starts<select id="startmode">' + opt('shop', 'At the shop', S.start.mode) + opt('first', 'At a delivery, then the shop', S.start.mode) + opt('other', 'At another location', S.start.mode) + '</select></label>';
+    if (S.start.mode === 'first') {
+      var cand = chosen();
+      h += '<label>First delivery<select id="startfirst"><option value="">Choose…</option>' + cand.map(function (s) { return '<option value="' + s.id + '"' + (s.id === S.start.first ? ' selected' : '') + '>' + esc(names(s)) + '</option>'; }).join('') + '</select></label>';
+    } else if (S.start.mode === 'other') {
+      h += '<label>Start point<br><button class="small" data-a="startpin">' + (S.start.lat == null ? 'Set start point' : 'Move start point') + '</button> ' + (S.start.lat == null ? '<span class="tag bad">Not set</span>' : '<span class="tag ok">Set</span>') + '</label>';
+    }
+    h += '</div>';
+    if (S.start.pick) { h += '<div class="msg">Click on the map where the run starts. <button class="small" data-a="nostartpin">Cancel</button></div>'; }
     h += '<div class="row"><label>Run ends<select id="endmode">' + opt('shop', 'Back at the shop', S.end.mode) + opt('last', 'At the last delivery', S.end.mode) + opt('other', 'At another location', S.end.mode) + '</select></label>';
     if (S.end.mode === 'last') {
-      var own = chosen();
+      var own = chosen(); if (S.start.mode === 'first' && own.length > 1) { own = own.filter(function (s) { return s.id !== S.start.first; }); }
       if (own.length && !own.some(function (s) { return s.id === S.end.last; })) { var withPin = own.filter(function (s) { return s.lat != null; }); S.end.last = (withPin.length ? withPin.slice().sort(function (a, b) { return far(b) - far(a); })[0] : own[0]).id; }
       h += '<label>Last delivery<select id="endlast">' + own.map(function (s) { return '<option value="' + s.id + '"' + (s.id === S.end.last ? ' selected' : '') + '>' + esc(names(s)) + '</option>'; }).join('') + '</select></label>';
     } else if (S.end.mode === 'other') {
@@ -404,8 +450,9 @@
           (dk > 0.05 || dm > 0 ? '<div class="leg">Best order saves ' + Math.max(dk, 0).toFixed(1) + ' km and ' + Math.max(dm, 0) + ' min compared with the list order.</div>' : '<div class="leg">The list order was already the best one.</div>')) + '<div style="margin-top:8px">';
       r.order.forEach(function (id, i) {
         var s = byId(id), l = r.legs[i];
-        h += '<div style="margin:6px 0"><span class="num">' + (i + 1) + '</span><b>' + esc(names(s)) + '</b> <span class="leg">' + esc(s.virtual ? flyOrders().map(function (f) { return f.order; }).join(', ') : members(s.g).map(function (m) { return m.order; }).join(', ')) + (l ? ' · ' + l.km.toFixed(1) + ' km, ' + l.minutes + ' min from previous' : '') + '</span> ' +
-          '<button class="small" data-a="up" data-id="' + id + '"' + (i === 0 || S.busy ? ' disabled' : '') + '>▲</button><button class="small" data-a="down" data-id="' + id + '"' + (i === r.order.length - 1 || S.busy ? ' disabled' : '') + '>▼</button></div>';
+        h += '<div style="margin:6px 0"><span class="num">' + (i + 1) + '</span><b>' + esc(names(s)) + '</b> <span class="leg">' + esc(s.virtual ? flyOrders().map(function (f) { return f.order; }).join(', ') : members(s.g).map(function (m) { return m.order; }).join(', ')) + (l ? ' · ' + l.km.toFixed(1) + ' km, ' + l.minutes + ' min from ' + (r.hop && i === 1 ? 'the shop' : S.start.mode === 'other' && i === 0 ? 'the start point' : 'previous') : r.hop && i === 0 ? ' · the run starts here' : '') + '</span> ' +
+          '<button class="small" data-a="up" data-id="' + id + '"' + (i === 0 || (r.hop && i === 1) || S.busy ? ' disabled' : '') + '>▲</button><button class="small" data-a="down" data-id="' + id + '"' + (i === r.order.length - 1 || (r.hop && i === 0) || S.busy ? ' disabled' : '') + '>▼</button></div>';
+        if (r.hop && i === 0) { h += '<div class="leg" style="margin:6px 0 6px 4px">Then to the shop to load the other orders: ' + r.hop.km.toFixed(1) + ' km, ' + r.hop.minutes + ' min</div>'; }
       });
       var back = r.legs[r.order.length];
       h += (S.end.mode === 'last' ? '<div class="leg">The run ends at the last delivery. No return leg is counted.</div>' : '<div class="leg">' + (S.end.mode === 'other' ? 'To the end point' : 'Back to the shop') + (back ? ': ' + back.km.toFixed(1) + ' km, ' + back.minutes + ' min' : '') + '</div>') + '</div>' +
@@ -429,8 +476,10 @@
     if (a === 'tick') { s.on = t.checked; S.route = null; S.saved = null; drawLine(null); render(); }
     else if (a === 'pin') { S.pinFor = id; S.msg = ''; S.err = ''; render(); }
     else if (a === 'nopin') { S.pinFor = null; render(); }
-    else if (a === 'endpin') { S.end.pick = true; S.pinFor = null; S.msg = ''; S.err = ''; render(); }
+    else if (a === 'endpin') { S.end.pick = true; S.start.pick = false; S.pinFor = null; S.msg = ''; S.err = ''; render(); }
     else if (a === 'noendpin') { S.end.pick = false; render(); }
+    else if (a === 'startpin') { S.start.pick = true; S.end.pick = false; S.pinFor = null; S.msg = ''; S.err = ''; render(); }
+    else if (a === 'nostartpin') { S.start.pick = false; render(); }
     else if (a === 'okpin') { setPin(s, s.lat, s.lng); }
     else if (a === 'fly') { setFly(s, true); }
     else if (a === 'nofly') { setFly(s, false); }
@@ -459,6 +508,8 @@
     el.innerHTML = '<div id="side"></div><div id="map"></div>';
     document.getElementById('side').addEventListener('click', onClick);
     document.getElementById('side').addEventListener('change', function (e) { if (e.target.id === 'day') { if (!S.run) { autoTick(e.target.value); S.route = null; S.saved = null; drawLine(null); if (S.map && window.google) { S.stops.forEach(marker); S.fly.on = flyOrders().length > 0; marker(S.fly); } } render(); return; }
+      if (e.target.id === 'startmode') { S.start.mode = e.target.value; S.start.pick = false; S.route = null; S.saved = null; drawLine(null); startMarker(); render(); }
+      if (e.target.id === 'startfirst') { S.start.first = parseInt(e.target.value, 10) || null; S.route = null; S.saved = null; drawLine(null); render(); }
       if (e.target.id === 'endmode') { S.end.mode = e.target.value; S.end.pick = false; S.route = null; S.saved = null; drawLine(null); endMarker(); render(); }
       if (e.target.className === 'joinsel' && e.target.value) { combine(byId(parseInt(e.target.getAttribute('data-id'), 10)), byId(parseInt(e.target.value, 10))); return; }
       if (e.target.id === 'endlast') { S.end.last = parseInt(e.target.value, 10); S.route = null; S.saved = null; drawLine(null); render(); }
@@ -467,8 +518,8 @@
     return loadMaps().then(function () {
       S.map = new google.maps.Map(document.getElementById('map'), { center: SHOP, zoom: 12, mapTypeControl: false, streetViewControl: false });
       new google.maps.Marker({ map: S.map, position: SHOP, title: 'Shop', label: { text: 'S', color: '#fff', fontWeight: '700' }, icon: { path: google.maps.SymbolPath.BACKWARD_CLOSED_ARROW, scale: 7, fillColor: '#3fa06f', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, labelOrigin: new google.maps.Point(0, -3) } });
-      S.map.addListener('click', function (e) { if (S.end.pick) { S.end.lat = e.latLng.lat(); S.end.lng = e.latLng.lng(); S.end.pick = false; S.route = null; S.saved = null; drawLine(null); endMarker(); render(); return; } if (S.pinFor) { setPin(byId(S.pinFor), e.latLng.lat(), e.latLng.lng()); } });
-      return geocodeMissing().then(function () { drawLine(null); endMarker(); fit(); render(); });
+      S.map.addListener('click', function (e) { if (S.start.pick) { S.start.lat = e.latLng.lat(); S.start.lng = e.latLng.lng(); S.start.pick = false; S.route = null; S.saved = null; drawLine(null); startMarker(); render(); return; } if (S.end.pick) { S.end.lat = e.latLng.lat(); S.end.lng = e.latLng.lng(); S.end.pick = false; S.route = null; S.saved = null; drawLine(null); endMarker(); render(); return; } if (S.pinFor) { setPin(byId(S.pinFor), e.latLng.lat(), e.latLng.lng()); } });
+      return geocodeMissing().then(function () { drawLine(null); endMarker(); startMarker(); fit(); render(); });
     });
   }).catch(function (e) {
     if (!document.getElementById('side')) { el.innerHTML = '<div id="side"></div>'; var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }

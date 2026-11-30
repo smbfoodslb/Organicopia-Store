@@ -72,6 +72,7 @@
           <div t-elif="lines" class="info">At each stop, tap Delivered or Not delivered. Where money is collected, check the amount first and change it if the customer paid a different amount. If the customer pays by Whish instead of cash, or cash instead of Whish, tap the blue line under the amount. The manager confirms afterwards.</div>
           <a t-if="run.x_route_url" class="go" t-att-href="run.x_route_url" target="_blank" rel="noopener">Open the whole route in Google Maps</a>
           <t t-foreach="json.loads(run.x_stops_json or '[]')" t-as="st">
+            <div t-if="run.x_start == 'first' and st['n'] == 2" class="note">Before this stop: go to the shop and load the remaining orders.</div>
             <div class="stop" t-attf-id="s#{st['n']}">
               <div class="top">
                 <div class="n" t-out="st['n']"/>
