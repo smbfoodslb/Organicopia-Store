@@ -69,7 +69,12 @@
           <t t-set="products" t-value="(moves.mapped('product_id') | waits.mapped('product_id')).sorted('default_code')"/>
           <t t-set="rows" t-value="[{'p': p, 'mv': [m for m in moves if m.product_id.id == p.id], 'wt': sum([l.product_uom_qty for l in waits if l.product_id.id == p.id]), 'h3': p.with_context(allowed_company_ids=[3]).qty_available, 'h1': p.with_context(allowed_company_ids=[1]).qty_available, 'mk': sum([o.product_qty for o in mos if o.product_id.id == p.id]), 'mk3': sum([o.product_qty for o in mos if o.product_id.id == p.id and o.company_id.id == 3]), 'bom': bool(p.bom_ids or p.product_tmpl_id.bom_ids)} for p in products]"/>
           <t t-set="rows" t-value="[dict(r, late=sum([m.product_uom_qty for m in r['mv'] if mday[m.id] &lt; today]), d0=sum([m.product_uom_qty for m in r['mv'] if mday[m.id] == today]), d1=sum([m.product_uom_qty for m in r['mv'] if mday[m.id] == tomorrow]), d2=sum([m.product_uom_qty for m in r['mv'] if mday[m.id] &gt; tomorrow]), tot=sum([m.product_uom_qty for m in r['mv']]), dem3=sum([m.product_uom_qty for m in r['mv'] if m.company_id.id == 3]), dem1=sum([m.product_uom_qty for m in r['mv'] if m.company_id.id == 1])) for r in rows]"/>
-          <t t-set="rows" t-value="[dict(r, need=max(0, r['tot'] - r['h3'] - r['h1'] - r['mk'])) for r in rows]"/>
+          <!-- 30 Nov 2026 (owner): each company's orders are covered by its own stock. smbfoods orders: smbfoods stock and
+               smbfoods manufacturing only (SMBF stock is not counted). SMBF orders: SMBF stock and manufacturing, plus what
+               smbfoods can spare after its own orders (the "bring from smbfoods" route). need = need1 + need3. -->
+          <t t-set="rows" t-value="[dict(r, need1=max(0, r['dem1'] - r['h1'] - (r['mk'] - r['mk3'])), spare1=max(0, r['h1'] + (r['mk'] - r['mk3']) - r['dem1'])) for r in rows]"/>
+          <t t-set="rows" t-value="[dict(r, need3=max(0, r['dem3'] - r['h3'] - r['mk3'] - r['spare1'])) for r in rows]"/>
+          <t t-set="rows" t-value="[dict(r, need=r['need1'] + r['need3']) for r in rows]"/>
           <!-- 27 Nov 2026 (owner): a note line placed under a product on the sales order belongs to that product; it is shown
                here with its order number, on the product's row and beside the order in the detail -->
           <t t-set="olines" t-value="{o.id: list(o.order_line.sorted(lambda l: (l.sequence, l.id))) for o in (moves.mapped('sale_line_id.order_id') | waits.mapped('order_id'))}"/>
@@ -114,8 +119,8 @@
                     <td t-attf-class="#{'wait' if r['wt'] else 'z'}" t-out="('+' + ('%g' % round(r['wt'], 2))) if r['wt'] else '–'"/>
                     <td><t t-out="('%g' % round(r['h3'] + r['h1'], 2))"/><div class="st">SMBF <t t-out="('%g' % round(r['h3'], 2))"/> · smbfoods <t t-out="('%g' % round(r['h1'], 2))"/></div></td>
                     <td t-attf-class="#{'' if r['mk'] else 'z'}" t-out="('%g' % round(r['mk'], 2)) if r['mk'] else '–'"/>
-                    <td><span t-if="r['need'] &gt; 0" class="need" t-out="('%g' % round(r['need'], 2))"/><span t-else="" class="okk">✓</span></td>
-                    <td><button t-if="r['bom'] and r['need'] &gt; 0" type="button" class="mkbtn" t-att-data-pid="r['p'].id" t-att-data-name="r['p'].display_name" t-att-data-need="('%g' % round(r['need'], 3))" t-att-data-note="'\n'.join([n[0] + ': ' + n[1] for n in r['nt']])" t-att-data-co="3 if (r['dem3'] &gt; 0 or r['dem1'] == 0) else 1">Create MO</button></td>
+                    <td><span t-if="r['need'] &gt; 0" class="need" t-out="('%g' % round(r['need'], 2))"/><span t-else="" class="okk">✓</span><div t-if="r['need'] &gt; 0 and (r['dem1'] &gt; 0 and r['dem3'] &gt; 0 or r['need1'] &gt; 0 and r['h3'] &gt; 0)" class="st"><t t-if="r['need3'] &gt; 0">SMBF <t t-out="('%g' % round(r['need3'], 2))"/></t><t t-if="r['need3'] &gt; 0 and r['need1'] &gt; 0"> · </t><t t-if="r['need1'] &gt; 0">smbfoods <t t-out="('%g' % round(r['need1'], 2))"/></t></div></td>
+                    <td><button t-if="r['bom'] and r['need3'] &gt; 0" type="button" class="mkbtn" t-att-data-pid="r['p'].id" t-att-data-name="r['p'].display_name" t-att-data-need="('%g' % round(r['need3'], 3))" t-att-data-note="'\n'.join([n[0] + ': ' + n[1] for n in r['nt']])" data-co="3"><t t-if="r['need1'] &gt; 0 and r['need3'] &gt; 0">Create MO · SMBF</t><t t-else="">Create MO</t></button><button t-if="r['bom'] and r['need1'] &gt; 0" type="button" class="mkbtn" t-att-data-pid="r['p'].id" t-att-data-name="r['p'].display_name" t-att-data-need="('%g' % round(r['need1'], 3))" t-att-data-note="'\n'.join([n[0] + ': ' + n[1] for n in r['nt']])" data-co="1"><t t-if="r['need1'] &gt; 0 and r['need3'] &gt; 0">Create MO · smbfoods</t><t t-else="">Create MO</t></button></td>
                   </tr>
                   <tr class="d" hidden="hidden"><td colspan="11">
                     <ul>
@@ -127,7 +132,7 @@
               </tbody>
             </table>
           </div>
-          <div class="foot">Tap a product to see the orders behind it. "To make / get" = ordered, minus stock in both companies, minus what is already being made. "Awaiting" is not counted until the order is confirmed.</div>
+          <div class="foot">Tap a product to see the orders behind it. "To make / get" is worked out per company: smbfoods orders use smbfoods stock only; SMBF orders use SMBF stock plus what smbfoods can spare; what is already being made is taken off. "Awaiting" is not counted until the order is confirmed.</div>
         </t>
       </div>
       <div class="ov" id="ov" hidden="hidden"><div class="dlg">
