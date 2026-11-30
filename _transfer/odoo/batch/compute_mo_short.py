@@ -12,7 +12,7 @@ for mo in self:
             need[p] = need.get(p, 0.0) + m.product_uom._compute_quantity(m.product_uom_qty, p.uom_id)
         miss = []
         for p, q in need.items():
-            free = p.with_context(location=mo.location_src_id.id).free_qty
+            free = p.sudo().with_context(location=mo.location_src_id.id, allowed_company_ids=[mo.company_id.id]).free_qty  # 30 Nov 2026: counted in the order's company whatever companies are ticked on screen
             if free + 0.000001 < q:
                 miss.append('%s: need %g %s, %g available' % (p.display_name, round(q, 3), p.uom_id.name, round(max(free, 0), 3)))
         txt = '\n'.join(miss)

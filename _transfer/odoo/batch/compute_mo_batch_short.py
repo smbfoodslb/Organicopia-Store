@@ -23,7 +23,7 @@ for b in self:
                     continue
                 need[c] = need.get(c, 0.0) + bl.product_uom_id._compute_quantity(data['qty'], c.uom_id)
         for c, q in need.items():
-            free = c.with_context(location=LOC.get(co)).free_qty
+            free = c.sudo().with_context(location=LOC.get(co), allowed_company_ids=[co]).free_qty  # 30 Nov 2026: counted in the entry's company whatever companies are ticked on screen
             if free + 0.000001 < q:
                 miss.append('%s: need %g %s, %g available' % (c.display_name, round(q, 3), c.uom_id.name, round(max(free, 0), 3)))
         txt = '\n'.join(miss)
