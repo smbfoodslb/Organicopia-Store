@@ -15,7 +15,7 @@ for b in self:
             ctx = {'location': loc}
             if lot:
                 ctx['lot_id'] = lot.id
-            have = p.with_context(**ctx).qty_available
+            have = p.sudo().with_context(allowed_company_ids=[b.x_company_id.id or 3], **ctx).qty_available  # 30 Nov 2026: in the entry's company whatever companies are ticked
             if have + 0.000001 < q:
                 miss.append('%s%s: scrap %g %s, %g on hand' % (p.display_name, (' (' + lot.name + ')') if lot else '', round(q, 3), p.uom_id.name, round(max(have, 0), 3)))
         txt = '\n'.join(miss)
