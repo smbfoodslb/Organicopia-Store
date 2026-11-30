@@ -1,0 +1,11 @@
+<form string="Rate per km" create="0" delete="0">
+  <sheet>
+    <div class="alert alert-info" role="alert">The amount paid to the owner of the vehicle for each km driven (Melissa's and Serge's cars; the SMBF Kangoo earns nothing). A new rate applies to vehicle entries saved from now on. Entries already saved keep the rate they were saved with.</div>
+    <group>
+      <group>
+        <field name="x_rate_km" string="Rate per km ($)" widget="float" digits="[16,2]"/>
+      </group>
+    </group>
+  </sheet>
+  <chatter/>
+</form>
