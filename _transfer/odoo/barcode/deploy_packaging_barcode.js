@@ -20,8 +20,10 @@ async function smbDeployPkgBarcode() {
     if (n) await kw('ir.ui.view', 'write', [[v.id], { arch: a }]);
     return v.id + (n ? ' patched' : ' already');
   };
-  out.slip = await patch([['name', '=like', 'stock.report_delivery_document -- add Barcode column%']], [['t-out="move.product_id.barcode or \'\'"', 't-out="' + BC('move', 'product_uom') + '"']]);
-  out.slipLine = await patch([['name', '=like', 'stock.stock_report_delivery_has_serial_move_line -- add Barcode cell%']], [['t-out="move_line.product_id.barcode or \'\'"', 't-out="' + BC('move_line', 'product_uom_id') + '"']]);
-  out.pick = await patch([['name', '=like', 'PUW PICK-666%']], [['<span t-out="move.product_id.barcode"/>', '<span t-out="' + BC('move', 'product_uom') + '"/>']]);
+  // stock moves are kept in the product's own unit; the packaging the line was sold in is packaging_uom_id
+  const fix = (rec, old) => [[old, 't-out="' + BC(rec, 'packaging_uom_id') + '"'], [BC(rec, 'product_uom'), BC(rec, 'packaging_uom_id')], [BC(rec, 'product_uom_id'), BC(rec, 'packaging_uom_id')]];
+  out.slip = await patch([['name', '=like', 'stock.report_delivery_document -- add Barcode column%']], fix('move', 't-out="move.product_id.barcode or \'\'"'));
+  out.slipLine = await patch([['name', '=like', 'stock.stock_report_delivery_has_serial_move_line -- add Barcode cell%']], fix('move_line', 't-out="move_line.product_id.barcode or \'\'"'));
+  out.pick = await patch([['name', '=like', 'PUW PICK-666%']], fix('move', 't-out="move.product_id.barcode"'));
   return out;
 }
