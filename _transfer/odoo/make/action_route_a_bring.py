@@ -10,9 +10,9 @@ if env.uid != 6 and not env.user.has_group('account.group_account_manager'):
     raise UserError('Only the owner can bring stock from smbfoods.')
 # 30 Nov 2026 (owner): context smb_move = [[product_id, quantity], ...] is done first: stock SMBF holds in another of its
 # own locations is moved into its production stock (location 64, OF-OG/Stock) by internal transfers, one per source
-# location, validated. smbfoods is only asked for what SMBF's own locations cannot cover.
+# location, validated. Items may carry a third value, the company (3 SMBF, 1 smbfoods -> location 48, NO-OG/Stock). smbfoods is only asked for what SMBF's own locations cannot cover.
 items = [(int(i[0]), float(i[1])) for i in (env.context.get('smb_bring') or []) if float(i[1]) > 0]
-moves = [(int(i[0]), float(i[1])) for i in (env.context.get('smb_move') or []) if float(i[1]) > 0]
+moves = [(int(i[0]), float(i[1]), int(i[2]) if len(i) > 2 else 3) for i in (env.context.get('smb_move') or []) if float(i[1]) > 0]
 if not items and not moves:
     raise UserError('Nothing to bring.')
 C1 = env['res.company'].sudo().browse(1)
@@ -20,16 +20,22 @@ C3 = env['res.company'].sudo().browse(3)
 Product = env['product.product'].sudo()
 now = datetime.datetime.now()
 msgs = []
-DEST = 64
-if moves:
-    Quant3 = env['stock.quant'].sudo().with_context(allowed_company_ids=[3, 1])
-    Loc = env['stock.location'].sudo()
-    inside = Loc.search([('id', 'child_of', DEST)]).ids
+DEST = {3: 64, 1: 48}  # production stock: SMBF OF-OG/Stock, smbfoods NO-OG/Stock
+CONAME = {3: 'SMBF', 1: 'smbfoods'}
+Loc = env['stock.location'].sudo()
+for co in (3, 1):
+    todo = [(pid, qty) for pid, qty, c in moves if c == co]
+    if not todo:
+        continue
+    # 30 Nov 2026 (owner): the same inside smbfoods - its own other warehouse first, by an internal transfer
+    dest = DEST[co]
+    Quant3 = env['stock.quant'].sudo().with_context(allowed_company_ids=[co, 4 - co])
+    inside = Loc.search([('id', 'child_of', dest)]).ids
     plan = {}
-    for pid, qty in moves:
+    for pid, qty in todo:
         p = Product.browse(pid)
         left = qty
-        for q in Quant3.search([('product_id', '=', pid), ('company_id', '=', 3), ('location_id.usage', '=', 'internal'), ('location_id', 'not in', inside), ('quantity', '>', 0)], order='quantity desc'):
+        for q in Quant3.search([('product_id', '=', pid), ('company_id', '=', co), ('location_id.usage', '=', 'internal'), ('location_id', 'not in', inside), ('quantity', '>', 0)], order='quantity desc'):
             take = min(left, q.quantity - q.reserved_quantity)
             if take <= 0.0001:
                 continue
@@ -39,14 +45,14 @@ if moves:
             if left <= 0.0001:
                 break
         if left > 0.0001:
-            raise UserError('%s: SMBF does not hold %g outside its production stock.' % (p.display_name, qty))
+            raise UserError('%s: %s does not hold %g outside its production stock.' % (p.display_name, CONAME[co], qty))
     names = []
     for src, prods in plan.items():
         wh = Loc.browse(src).warehouse_id
-        pt = env['stock.picking.type'].sudo().search([('code', '=', 'internal'), ('company_id', '=', 3), ('warehouse_id', '=', wh.id)], limit=1) or env['stock.picking.type'].sudo().search([('code', '=', 'internal'), ('company_id', '=', 3)], limit=1)
+        pt = env['stock.picking.type'].sudo().search([('code', '=', 'internal'), ('company_id', '=', co), ('warehouse_id', '=', wh.id)], limit=1) or env['stock.picking.type'].sudo().search([('code', '=', 'internal'), ('company_id', '=', co)], limit=1)
         if not pt:
-            raise UserError('No internal transfer type found in SMBF.')
-        pick = env['stock.picking'].sudo().with_company(C3).with_context(allowed_company_ids=[3, 1]).create({'picking_type_id': pt.id, 'location_id': src, 'location_dest_id': DEST, 'company_id': 3, 'origin': 'Prepare: to production stock', 'move_ids': [(0, 0, {'product_id': pid, 'product_uom_qty': q, 'product_uom': Product.browse(pid).uom_id.id, 'location_id': src, 'location_dest_id': DEST, 'company_id': 3}) for pid, q in prods.items()]})
+            raise UserError('No internal transfer type found in %s.' % CONAME[co])
+        pick = env['stock.picking'].sudo().with_company(co).with_context(allowed_company_ids=[co, 4 - co]).create({'picking_type_id': pt.id, 'location_id': src, 'location_dest_id': dest, 'company_id': co, 'origin': 'Prepare: to production stock', 'move_ids': [(0, 0, {'product_id': pid, 'product_uom_qty': q, 'product_uom': Product.browse(pid).uom_id.id, 'location_id': src, 'location_dest_id': dest, 'company_id': co}) for pid, q in prods.items()]})
         pick.action_confirm()
         pick.action_assign()
         for mv in pick.move_ids:
@@ -57,7 +63,7 @@ if moves:
         if pick.state != 'done':
             raise UserError('The internal transfer %s could not be validated.' % pick.name)
         names.append(pick.name)
-    msgs.append('Moved inside SMBF to the production stock: %s. Transfer %s.' % ('; '.join('%g x %s' % (q, Product.browse(i).display_name) for i, q in moves), ', '.join(names)))
+    msgs.append('Moved inside %s to the production stock: %s. Transfer %s.' % (CONAME[co], '; '.join('%g x %s' % (q, Product.browse(i).display_name) for i, q in todo), ', '.join(names)))
 if items:
     lines = []
     for pid, qty in items:

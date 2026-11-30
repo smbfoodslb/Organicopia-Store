@@ -98,20 +98,29 @@
           <t t-set="cbring" t-value="[dict(x, short=max(0, x['need'] - x['h3']), o3=max(0, x['a3'] - x['h3'])) for x in cbring]"/>
           <t t-set="cbring" t-value="[dict(x, mv=round(min(x['short'], x['o3']), 3)) for x in cbring]"/>
           <t t-set="cbring" t-value="[dict(x, bring=round(max(0, min(x['short'] - x['mv'], max(0, x['h1']))), 3)) for x in cbring]"/>
-          <t t-set="cmove" t-value="[x for x in cbring if x['mv'] &gt; 0]"/>
+          <t t-set="cmove" t-value="[dict(x, co=3) for x in cbring if x['mv'] &gt; 0]"/>
+          <!-- 30 Nov 2026 (owner): the same inside smbfoods for what it still has to make (need1): components missing in
+               its production stock (location 48, NO-OG/Stock) and held in its other warehouse are moved there. Nothing is
+               ever brought from SMBF to smbfoods. -->
+          <t t-set="cb1" t-value="E['mrp.bom'].sudo()._bom_find(E['product.product'].sudo().browse([r['p'].id for r in rows if r['bom'] and r['need1'] &gt; 0]), company_id=1, bom_type='normal')"/>
+          <t t-set="cl1" t-value="[(bl.product_id, bl.product_uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for r in rows if r['bom'] and r['need1'] &gt; 0 and cb1.get(r['p']) for (bl, d) in cb1[r['p']].explode(r['p'], r['p'].uom_id._compute_quantity(r['need1'], cb1[r['p']].product_uom_id) / cb1[r['p']].product_qty)[1] if bl.product_id.is_storable]"/>
+          <t t-set="cm1" t-value="[{'p': c, 'co': 1, 'need': sum([x[1] for x in cl1 if x[0] == c]), 'h3': max(0, c.with_context(location=48).free_qty), 'a3': max(0, c.with_context(allowed_company_ids=[1]).free_qty)} for c in list(dict.fromkeys([x[0] for x in cl1]))]"/>
+          <t t-set="cm1" t-value="[dict(x, o3=max(0, x['a3'] - x['h3']), short=max(0, x['need'] - x['h3'])) for x in cm1]"/>
+          <t t-set="cm1" t-value="[dict(x, mv=round(min(x['short'], x['o3']), 3)) for x in cm1]"/>
+          <t t-set="cmove" t-value="cmove + [x for x in cm1 if x['mv'] &gt; 0]"/>
           <t t-set="cbring" t-value="[x for x in cbring if x['bring'] &gt; 0]"/>
           <t t-set="rows" t-value="[x[3] for x in sorted([(0 if r['need'] &gt; 0 else 1, -r['need'], i, r) for i, r in enumerate(rows)])]"/>
           <h1>Prepare</h1>
           <div class="sub">Open customer deliveries of both companies · <t t-out="len(moves.mapped('picking_id'))"/> deliveries, <t t-out="len(rows)"/> products · <t t-out="(now + datetime.timedelta(hours=tzh)).strftime('%a %d %b, %H:%M')"/></div>
           <div t-if="owner and ra and (bring or cbring or cmove)" class="own" id="own" t-att-data-ra="ra">
-            <div class="oh" t-out="'Short in SMBF, available in smbfoods' if (bring or cbring) else 'Short in SMBF production stock, available in SMBF'"/>
+            <div class="oh" t-out="'Short in SMBF, available in smbfoods' if (bring or cbring) else 'Short in the production stock, available in the other warehouse'"/>
             <ul>
               <li t-foreach="bring" t-as="r" t-att-data-pid="r['p'].id" t-att-data-qty="('%g' % round(r['bring'], 3))"><b t-out="('%g' % round(r['bring'], 2))"/> × <t t-out="r['p'].display_name"/> <span class="st">(SMBF needs <t t-out="('%g' % round(r['dem3'], 2))"/>, has <t t-out="('%g' % round(r['h3'], 2))"/>; smbfoods has <t t-out="('%g' % round(r['h1'], 2))"/>, needs <t t-out="('%g' % round(r['dem1'], 2))"/>)</span></li>
               <li t-foreach="cbring" t-as="x" t-att-data-pid="x['p'].id" t-att-data-qty="('%g' % x['bring'])"><b t-out="('%g' % x['bring'])"/> <t t-out="x['p'].uom_id.name"/> × <t t-out="x['p'].display_name"/> <span class="st">(to make in SMBF: needs <t t-out="('%g' % round(x['need'], 3))"/>, has <t t-out="('%g' % round(x['h3'], 3))"/> in production stock; smbfoods has <t t-out="('%g' % round(x['h1'], 3))"/>)</span></li>
-              <li t-foreach="cmove" t-as="x" data-kind="move" t-att-data-pid="x['p'].id" t-att-data-qty="('%g' % x['mv'])"><b t-out="('%g' % x['mv'])"/> <t t-out="x['p'].uom_id.name"/> × <t t-out="x['p'].display_name"/> <span class="st">(to make in SMBF: move from SMBF's other stock to its production stock; needs <t t-out="('%g' % round(x['need'], 3))"/>, has <t t-out="('%g' % round(x['h3'], 3))"/> there and <t t-out="('%g' % round(x['o3'], 3))"/> elsewhere)</span></li>
+              <li t-foreach="cmove" t-as="x" data-kind="move" t-att-data-co="x['co']" t-att-data-pid="x['p'].id" t-att-data-qty="('%g' % x['mv'])"><t t-set="cn" t-value="'SMBF' if x['co'] == 3 else 'smbfoods'"/><b t-out="('%g' % x['mv'])"/> <t t-out="x['p'].uom_id.name"/> × <t t-out="x['p'].display_name"/> <span class="st">(to make in <t t-out="cn"/>: move from its other stock to its production stock; needs <t t-out="('%g' % round(x['need'], 3))"/>, has <t t-out="('%g' % round(x['h3'], 3))"/> there and <t t-out="('%g' % round(x['o3'], 3))"/> elsewhere)</span></li>
             </ul>
             <button type="button" class="btn" id="bringbtn" t-out="'Bring from smbfoods' if (bring or cbring) else 'Move to production stock'"/>
-            <div class="st"><t t-if="bring or cbring">One transfer for everything from smbfoods: purchase order, receipt and bill in SMBF; sales order, delivery and invoice in smbfoods. </t><t t-if="cmove">Stock SMBF already holds elsewhere is moved to its production stock by an internal transfer, with no invoice.</t></div>
+            <div class="st"><t t-if="bring or cbring">One transfer for everything from smbfoods: purchase order, receipt and bill in SMBF; sales order, delivery and invoice in smbfoods. </t><t t-if="cmove">Stock a company already holds in its other warehouse is moved to its own production stock by an internal transfer, with no invoice.</t></div>
           </div>
           <div class="chips">
             <button type="button" class="chip on" data-f="all">All</button>
@@ -197,9 +206,9 @@
           $('dno').addEventListener('click',function(){ov.hidden=true;if(run===null){location.reload();}});
           $('dok').addEventListener('click',function(){if(run){$('dok').disabled=true;$('derr').hidden=true;run();}});
           var bb=$('bringbtn');if(bb){bb.addEventListener('click',function(){var own=$('own'),items=[],moves=[],txt=[],mtxt=[];
-            Array.prototype.forEach.call(own.querySelectorAll('li'),function(li){var it=[+li.getAttribute('data-pid'),parseFloat(li.getAttribute('data-qty'))],t=li.textContent.replace(/\s*\((SMBF needs|to make in SMBF).*$/,'').replace(/\s+/g,' ').trim();
-              if(li.getAttribute('data-kind')==='move'){moves.push(it);mtxt.push(t);}else{items.push(it);txt.push(t);}});
-            var msg=(items.length?'From smbfoods:\n'+txt.join('\n')+'\n\nThis posts one invoice in smbfoods and one bill in SMBF.':'')+(items.length&amp;&amp;moves.length?'\n\n':'')+(moves.length?'Inside SMBF, to the production stock (no invoice):\n'+mtxt.join('\n'):'');
+            Array.prototype.forEach.call(own.querySelectorAll('li'),function(li){var it=[+li.getAttribute('data-pid'),parseFloat(li.getAttribute('data-qty'))],t=li.textContent.replace(/\s*\((SMBF needs|to make in ).*$/,'').replace(/\s+/g,' ').trim();
+              if(li.getAttribute('data-kind')==='move'){var co=+li.getAttribute('data-co')||3;it.push(co);moves.push(it);mtxt.push((co===3?'SMBF: ':'smbfoods: ')+t);}else{items.push(it);txt.push(t);}});
+            var msg=(items.length?'From smbfoods:\n'+txt.join('\n')+'\n\nThis posts one invoice in smbfoods and one bill in SMBF.':'')+(items.length&amp;&amp;moves.length?'\n\n':'')+(moves.length?'Inside the same company, to its production stock (no invoice):\n'+mtxt.join('\n'):'');
             show(items.length?'Bring from smbfoods to SMBF?':'Move to the production stock?',msg,items.length?'Yes, bring them':'Yes, move them',false,function(){
               rpc('ir.actions.server','run',[[+own.getAttribute('data-ra')]],{context:{smb_bring:items,smb_move:moves,allowed_company_ids:[3,1]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dok').hidden=true;$('dno').textContent='Close';run=null;}).catch(fail);});});}
         })();
