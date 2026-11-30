@@ -1,8 +1,10 @@
 <form string="Manufacturing orders for several products">
   <!-- Several manufacturing orders in one entry (SMB, 29 Nov 2026): one confirmed MO per line
-       (action_mo_batch.py). Missing components for all lines together are listed in red and the button asks first. -->
+       (action_mo_batch.py); "Create and produce all" also finishes them (30 Nov 2026), offered only when no component is missing. Missing components for all lines together are listed in red and the button asks first. -->
   <header>
-    <button name="__MO_ACT__" type="action" string="Create and confirm" class="oe_highlight" invisible="x_state == 'done' or x_short"/>
+    <button name="__MO_ACT__" type="action" string="Create and produce all" class="oe_highlight" context="{'smb_produce': 1}" invisible="x_state == 'done' or x_short"
+            confirm="Create these manufacturing orders and produce them all now? The components are taken from stock and the products are added to stock."/>
+    <button name="__MO_ACT__" type="action" string="Create and confirm" invisible="x_state == 'done' or x_short"/>
     <button name="__MO_ACT__" type="action" string="Create and confirm" class="oe_highlight" invisible="x_state == 'done' or not x_short"
             confirm="Some components are not available (listed in red). Are you sure you want to create and confirm these manufacturing orders?"/>
     <button name="__DISCARD_ACT__" type="action" string="✕ Discard" invisible="x_state == 'done'" confirm="Discard this entry? Nothing has been manufactured. You will be taken to the Odoo home screen."/>

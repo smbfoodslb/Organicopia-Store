@@ -19,6 +19,7 @@ for b in records:
         pin = env['hr.employee'].sudo().browse(MELISSA).pin
     co = b.x_company_id.id or 3
     pt = env['stock.picking.type'].browse(PT[co])
+    made = []
     for l in b.x_line_ids:
         if l.x_mo_id:
             continue
@@ -37,4 +38,20 @@ for b in records:
         mo = env['mrp.production'].with_company(co).create(vals)
         mo.action_confirm()
         l.write({'x_mo_id': mo.id})
+        made.append(mo)
+    # 30 Nov 2026 (owner): "Create and produce all" (button context smb_produce) also finishes every order in the same
+    # step, so nobody has to open the orders and produce them one by one - on the shop tablet too. Everything or nothing:
+    # an order whose components are not all reserved, or that Odoo will not close without a question, stops the whole
+    # entry with a message and nothing is kept.
+    if env.context.get('smb_produce'):
+        for mo in made:
+            mo.action_assign()
+            if mo.reservation_state != 'assigned':
+                raise UserError('%s: the components are not all available, so it cannot be produced now. Use "Create and confirm" instead, or bring the components first.' % mo.product_id.display_name)
+            mo.write({'qty_producing': mo.product_qty})
+            for mv in mo.move_raw_ids:
+                mv.write({'picked': True})
+            res = mo.with_context(skip_backorder=True, skip_consumption=True).button_mark_done()
+            if mo.state != 'done':
+                raise UserError('%s could not be produced automatically%s. Use "Create and confirm" and finish that order by hand.' % (mo.product_id.display_name, (' (Odoo asks: %s)' % res.get('name')) if isinstance(res, dict) and res.get('name') else ''))
     b.write({'x_state': 'done', 'x_pin_ok': False, 'x_name': 'MO entry %s' % b.id})
