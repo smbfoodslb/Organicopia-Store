@@ -22,9 +22,9 @@
         .chip.on{background:#123d36;border-color:#123d36;color:#fff}
         .tbl{background:#fff;border:1px solid #dfe5e2;border-radius:10px;overflow-x:auto}
         table{border-collapse:collapse;width:100%;min-width:760px}
-        th,td{padding:10px 10px;text-align:center;border-bottom:1px solid #eef1f0;white-space:nowrap}
+        th,td{padding:10px 7px;text-align:center;border-bottom:1px solid #eef1f0;white-space:nowrap}
         th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#5d6f6a;background:#f8faf9;position:sticky;top:0}
-        th:first-child,td:first-child{text-align:left;white-space:normal;min-width:230px}
+        th:first-child,td:first-child{text-align:left;white-space:normal;min-width:190px}
         tr.p{cursor:pointer}tr.p:hover td{background:#f8faf9}
         .nm{font-weight:600}.ref{color:#5d6f6a;font-size:13px;margin-right:6px}
         .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;margin-left:6px;vertical-align:middle}
@@ -122,7 +122,7 @@
                     <td><t t-out="('%g' % round(r['h3'] + r['h1'], 2))"/><div class="st">SMBF <t t-out="('%g' % round(r['h3'], 2))"/> · smbfoods <t t-out="('%g' % round(r['h1'], 2))"/></div></td>
                     <td t-attf-class="#{'' if r['mk'] else 'z'}" t-out="('%g' % round(r['mk'], 2)) if r['mk'] else '–'"/>
                     <td><span t-if="r['need'] &gt; 0" class="need" t-out="('%g' % round(r['need'], 2))"/><span t-else="" class="okk">✓</span><div t-if="r['need'] &gt; 0 and (r['dem1'] &gt; 0 and r['dem3'] &gt; 0 or r['need1'] &gt; 0 and r['h3'] &gt; 0)" class="st"><t t-if="r['need3'] &gt; 0">SMBF <t t-out="('%g' % round(r['need3'], 2))"/></t><t t-if="r['need3'] &gt; 0 and r['need1'] &gt; 0"> · </t><t t-if="r['need1'] &gt; 0">smbfoods <t t-out="('%g' % round(r['need1'], 2))"/></t></div></td>
-                    <td><button t-if="r['bom'] and r['need3'] &gt; 0" type="button" class="mkbtn" t-att-data-pid="r['p'].id" t-att-data-name="r['p'].display_name" t-att-data-need="('%g' % round(r['need3'], 3))" t-att-data-note="'\n'.join([n[0] + ': ' + n[1] for n in r['nt']])" data-co="3"><t t-if="r['need1'] &gt; 0 and r['need3'] &gt; 0">Create MO · SMBF</t><t t-else="">Create MO</t></button><button t-if="r['bom'] and r['need1'] &gt; 0" type="button" class="mkbtn" t-att-data-pid="r['p'].id" t-att-data-name="r['p'].display_name" t-att-data-need="('%g' % round(r['need1'], 3))" t-att-data-note="'\n'.join([n[0] + ': ' + n[1] for n in r['nt']])" data-co="1"><t t-if="r['need1'] &gt; 0 and r['need3'] &gt; 0">Create MO · smbfoods</t><t t-else="">Create MO</t></button></td>
+                    <td><button t-if="r['bom'] and r['need3'] &gt; 0" type="button" class="mkbtn" t-att-data-pid="r['p'].id" t-att-data-name="r['p'].display_name" t-att-data-need="('%g' % round(r['need3'], 3))" t-att-data-note="'\n'.join([n[0] + ': ' + n[1] for n in r['nt']])" data-co="3"><t t-if="r['need1'] &gt; 0 and r['need3'] &gt; 0">MO · SMBF</t><t t-else="">Create MO</t></button><button t-if="r['bom'] and r['need1'] &gt; 0" type="button" class="mkbtn" t-att-data-pid="r['p'].id" t-att-data-name="r['p'].display_name" t-att-data-need="('%g' % round(r['need1'], 3))" t-att-data-note="'\n'.join([n[0] + ': ' + n[1] for n in r['nt']])" data-co="1"><t t-if="r['need1'] &gt; 0 and r['need3'] &gt; 0">MO · smbfoods</t><t t-else="">Create MO</t></button></td>
                   </tr>
                   <tr class="d" hidden="hidden"><td colspan="11">
                     <ul>
