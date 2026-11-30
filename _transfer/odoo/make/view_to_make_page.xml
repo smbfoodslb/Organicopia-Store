@@ -26,7 +26,7 @@
         th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#5d6f6a;background:#f8faf9;position:sticky;top:0}
         th:first-child,td:first-child{text-align:left;white-space:normal;min-width:190px}
         tr.p{cursor:pointer}tr.p:hover td{background:#f8faf9}
-        .nm{font-weight:600}.ref{color:#5d6f6a;font-size:13px;margin-right:6px}
+        .nm{font-weight:600}.vr{margin-left:5px;color:#34443f}.ref{color:#5d6f6a;font-size:13px;margin-right:6px}
         .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;margin-left:6px;vertical-align:middle}
         .tag.mk{background:#e3efe9;color:#1d6b3f}.tag.buy{background:#eef0f4;color:#3d4b66}
         .z{color:#b4bfbb}.late{color:#9b1c1c;font-weight:700}
@@ -127,7 +127,7 @@
               <tbody>
                 <t t-foreach="rows" t-as="r">
                   <tr class="p" t-att-data-need="1 if r['need'] &gt; 0 else 0" t-att-data-kind="'make' if r['bom'] else 'buy'">
-                    <td><span class="ref" t-if="r['p'].default_code" t-out="r['p'].default_code"/><span class="nm" t-out="r['p'].name"/><span t-attf-class="tag #{'mk' if r['bom'] else 'buy'}" t-out="'made by us' if r['bom'] else 'bought in'"/><span t-foreach="r['nt']" t-as="n" class="pnote">Note · <t t-out="n[0]"/>: <t t-out="n[1]"/></span></td>
+                    <td><span class="ref" t-if="r['p'].default_code" t-out="r['p'].default_code"/><span class="nm" t-out="r['p'].name"/><span t-if="r['p'].product_template_variant_value_ids" class="vr" t-out="'(' + ', '.join(r['p'].product_template_variant_value_ids.mapped('name')) + ')'"/><span t-attf-class="tag #{'mk' if r['bom'] else 'buy'}" t-out="'made by us' if r['bom'] else 'bought in'"/><span t-foreach="r['nt']" t-as="n" class="pnote">Note · <t t-out="n[0]"/>: <t t-out="n[1]"/></span></td>
                     <td t-attf-class="#{'late' if r['late'] else 'z'}" t-out="('%g' % round(r['late'], 2)) if r['late'] else '–'"/>
                     <td t-attf-class="#{'' if r['d0'] else 'z'}" t-out="('%g' % round(r['d0'], 2)) if r['d0'] else '–'"/>
                     <td t-attf-class="#{'' if r['d1'] else 'z'}" t-out="('%g' % round(r['d1'], 2)) if r['d1'] else '–'"/>
