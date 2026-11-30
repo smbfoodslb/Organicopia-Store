@@ -1,0 +1,7 @@
+<data>
+  <!-- product form: the Organicopia website name(s) under the product name (compute_retail_names.py); they are edited in
+       the "Website listing" tab and follow a rename automatically (auto_retail_name_follow.py). SMB, 30 Nov 2026. -->
+  <xpath expr="//div[hasclass('oe_title')]" position="inside">
+    <div class="text-muted small" invisible="not x_retail_names">Organicopia website name: <field name="x_retail_names" class="d-inline" readonly="1"/></div>
+  </xpath>
+</data>
