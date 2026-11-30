@@ -5,7 +5,7 @@
     <button name="__MO_ACT__" type="action" string="Create and confirm" class="oe_highlight" invisible="x_state == 'done' or x_short"/>
     <button name="__MO_ACT__" type="action" string="Create and confirm" class="oe_highlight" invisible="x_state == 'done' or not x_short"
             confirm="Some components are not available (listed in red). Are you sure you want to create and confirm these manufacturing orders?"/>
-    <button name="__DISCARD_ACT__" type="action" string="✕ Discard" invisible="x_state == 'done'" confirm="Discard this entry and go back to the Prepare page? Nothing has been manufactured."/>
+    <button name="__DISCARD_ACT__" type="action" string="✕ Discard" invisible="x_state == 'done'" confirm="Discard this entry? Nothing has been manufactured. You will be taken to the Odoo home screen."/>
     <field name="x_state" widget="statusbar"/>
   </header>
   <sheet>
