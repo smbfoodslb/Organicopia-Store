@@ -137,6 +137,7 @@
           <label>Company<select id="dc"><option value="3">SMBF</option><option value="1">smbfoods</option></select></label>
           <label t-if="not owner">Melissa's PIN<input type="password" id="dp" inputmode="numeric" autocomplete="off"/></label>
         </div>
+        <div id="dca" hidden="hidden"><label>Company<select id="dc2"><option value="3">SMBF</option><option value="1">smbfoods</option></select></label></div>
         <div class="dm" id="dm"/>
         <div class="err" id="derr" hidden="hidden"/>
         <button type="button" class="btn" id="dok"/>
@@ -151,23 +152,26 @@
             var r=e.target.closest?e.target.closest('tr.p'):null;if(r){r.nextElementSibling.hidden=!r.nextElementSibling.hidden;}});
           function rpc(model,method,args,kwargs){return fetch('/web/dataset/call_kw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',method:'call',params:{model:model,method:method,args:args,kwargs:kwargs||{}}})}).then(function(r){return r.json();}).then(function(j){if(j.error){throw new Error((j.error.data&amp;&amp;j.error.data.message)||'It did not work.');}return j.result;});}
           var ov=document.getElementById('ov'),$=function(i){return document.getElementById(i);},run=null;
-          function show(title,msg,okText,mo,fn){$('dt').textContent=title;$('dm').textContent=msg||'';$('dok').textContent=okText;$('dok').disabled=false;$('dok').hidden=false;$('dmo').hidden=!mo;$('derr').hidden=true;run=fn;ov.hidden=false;}
+          function show(title,msg,okText,mo,fn){$('dca').hidden=true;$('dt').textContent=title;$('dm').textContent=msg||'';$('dok').textContent=okText;$('dok').disabled=false;$('dok').hidden=false;$('dmo').hidden=!mo;$('derr').hidden=true;run=fn;ov.hidden=false;}
           function fail(e){$('derr').textContent=e.message;$('derr').hidden=false;$('dok').disabled=false;}
           function openMo(b){$('dq').value=b.getAttribute('data-need');$('dc').value=b.getAttribute('data-co');if($('dp')){$('dp').value='';}
             var nt=b.getAttribute('data-note')||'';show('Make '+b.getAttribute('data-name'),nt?'Order note (copied onto the manufacturing order):\n'+nt:'','Create the manufacturing order',true,function(){var co=+$('dc').value,q=parseFloat($('dq').value)||0;if(q&lt;=0){fail(new Error('Enter a quantity.'));return;}
               var vals={product_id:+b.getAttribute('data-pid'),product_qty:q,company_id:co,picking_type_id:co===3?77:55};if($('dp')){vals.x_pin=$('dp').value;}if(nt){vals.x_order_note=nt;}
               rpc('mrp.production','create',[vals],{context:{allowed_company_ids:[co,co===3?1:3],default_company_id:co}}).then(function(id){location.href='/odoo/action-1319/'+id;}).catch(fail);});}
-          // 30 Nov 2026: "Create all MOs" - one draft "MO · Multiple" entry (x_mo_batch) per company with every product still
-          // to make and its quantity; the entry is opened so the quantities can be changed before "Create and confirm".
+          // 30 Nov 2026: "Create all MOs" - one draft "MO · Multiple" entry (x_mo_batch) with every product still to make
+          // and its quantity, opened so the quantities can be changed before "Create and confirm". An entry is for one
+          // company: with products in both, the company is chosen here; the other company's products stay on this page
+          // and the button is pressed again for them.
           var all=$('mkall'),mks=document.querySelectorAll('.mkbtn[data-pid]');
-          if(all&amp;&amp;mks.length&gt;1){all.hidden=false;all.addEventListener('click',function(){var by={},txt=[];
+          if(all&amp;&amp;mks.length&gt;1){all.hidden=false;all.addEventListener('click',function(){var by={};
             Array.prototype.forEach.call(document.querySelectorAll('.mkbtn[data-pid]'),function(b){var co=+b.getAttribute('data-co');(by[co]=by[co]||[]).push(b);});
-            [3,1].forEach(function(co){if(by[co]){txt.push((co===3?'SMBF':'smbfoods')+':');by[co].forEach(function(b){txt.push('  '+b.getAttribute('data-need')+' × '+b.getAttribute('data-name'));});}});
-            show('Create all manufacturing orders?',txt.join('\n')+(Object.keys(by).length&gt;1?'\n\nThis makes two entries, one per company. The SMBF one opens first; the smbfoods one waits under "MO · Multiple". Change the quantities if needed, then press "Create and confirm" on each.':'\n\nThis opens one entry with these products. You can change the quantities there, then press "Create and confirm".'),'Open the entry',false,function(){
-              var cos=Object.keys(by).map(Number).sort(function(x,y){return y-x;}),ids=[];
-              (function next(i){if(i&gt;=cos.length){location.href='/odoo/m-x_mo_batch/'+ids[0];return;}
-                var co=cos[i],notes=[];by[co].forEach(function(b){var n=b.getAttribute('data-note');if(n){notes.push(b.getAttribute('data-name')+' - '+n.replace(/\n/g,'; '));}});
-                rpc('x_mo_batch','create',[{x_company_id:co,x_note:notes.join('\n')||false,x_line_ids:by[co].map(function(b){return [0,0,{x_product_id:+b.getAttribute('data-pid'),x_qty:parseFloat(b.getAttribute('data-need'))}];})}],{context:{allowed_company_ids:[co,co===3?1:3]}}).then(function(id){ids.push(id);next(i+1);}).catch(fail);})(0);});});}
+            var both=!!(by[3]&amp;&amp;by[1]),sel=$('dc2');sel.value=by[3]?'3':'1';
+            function list(){var co=+sel.value;$('dm').textContent=by[co].map(function(b){return b.getAttribute('data-need')+' × '+b.getAttribute('data-name');}).join('\n')+'\n\nThis opens one entry with these products. You can change the quantities there, then press "Create and confirm".'+(both?'\n\nThe other company\'s products stay on this page: press "Create all MOs" again for them.':'');}
+            sel.onchange=list;
+            show('Create all manufacturing orders?','','Open the entry',false,function(){var co=+sel.value,notes=[];
+              by[co].forEach(function(b){var n=b.getAttribute('data-note');if(n){notes.push(b.getAttribute('data-name')+' - '+n.replace(/\n/g,'; '));}});
+              rpc('x_mo_batch','create',[{x_company_id:co,x_note:notes.join('\n')||false,x_line_ids:by[co].map(function(b){return [0,0,{x_product_id:+b.getAttribute('data-pid'),x_qty:parseFloat(b.getAttribute('data-need'))}];})}],{context:{allowed_company_ids:[co,co===3?1:3]}}).then(function(id){location.href='/odoo/m-x_mo_batch/'+id;}).catch(fail);});
+            $('dca').hidden=!both;list();});}
           $('dno').addEventListener('click',function(){ov.hidden=true;if(run===null){location.reload();}});
           $('dok').addEventListener('click',function(){if(run){$('dok').disabled=true;$('derr').hidden=true;run();}});
           var bb=$('bringbtn');if(bb){bb.addEventListener('click',function(){var own=$('own'),items=[],txt=[];
