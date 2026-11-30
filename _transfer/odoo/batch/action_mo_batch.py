@@ -10,6 +10,10 @@ for b in records:
         continue
     if not b.x_line_ids:
         raise UserError('Add at least one product to make.')
+    # producing needs every component in stock: the entry's own check (x_short) decides, because the "Force Consumption =
+    # Planned" automation makes Odoo's reservation read "available" even when stock is short
+    if env.context.get('smb_produce') and b.x_short:
+        raise UserError('These cannot be produced now, components are missing:\n%s\n\nUse "Create and confirm" instead, or bring the components first.' % b.x_short)
     pin = False
     if env.uid == SHOP_UID:
         if not b.x_pin_ok:
@@ -41,13 +45,11 @@ for b in records:
         made.append(mo)
     # 30 Nov 2026 (owner): "Create and produce all" (button context smb_produce) also finishes every order in the same
     # step, so nobody has to open the orders and produce them one by one - on the shop tablet too. Everything or nothing:
-    # an order whose components are not all reserved, or that Odoo will not close without a question, stops the whole
+    # missing components (checked above), or an order that Odoo will not close without a question, stop the whole
     # entry with a message and nothing is kept.
     if env.context.get('smb_produce'):
         for mo in made:
             mo.action_assign()
-            if mo.reservation_state != 'assigned':
-                raise UserError('%s: the components are not all available, so it cannot be produced now. Use "Create and confirm" instead, or bring the components first.' % mo.product_id.display_name)
             mo.write({'qty_producing': mo.product_qty})
             for mv in mo.move_raw_ids:
                 mv.write({'picked': True})
