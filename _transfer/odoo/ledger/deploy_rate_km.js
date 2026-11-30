@@ -12,7 +12,9 @@ async function smbDeployRateKm(RAW, RATE) {
   if (!M) M = await kw('ir.model', 'create', [{ model: 'x_ledger_setting', name: 'Team Ledger settings', state: 'manual', is_mail_thread: true, field_id: [[0, 0, { name: 'x_name', ttype: 'char', field_description: 'Name', state: 'manual' }], [0, 0, { name: 'x_rate_km', ttype: 'float', field_description: 'Rate per km ($)', state: 'manual', tracking: 1 }]] }]);
   out.model = M;
   const grpShop = 111;
-  if (!(await one('ir.model.access', [['model_id', '=', M], ['group_id', '=', 30]]))) await kw('ir.model.access', 'create', [{ name: 'ledger_setting_owner', model_id: M, group_id: 30, perm_read: true, perm_write: true, perm_create: false, perm_unlink: false }]);
+  const acc30 = await one('ir.model.access', [['model_id', '=', M], ['group_id', '=', 30]]);
+  if (acc30) await kw('ir.model.access', 'write', [[acc30], { perm_create: true }]);
+  else await kw('ir.model.access', 'create', [{ name: 'ledger_setting_owner', model_id: M, group_id: 30, perm_read: true, perm_write: true, perm_create: true, perm_unlink: false }]);
   if (!(await one('ir.model.access', [['model_id', '=', M], ['group_id', '=', grpShop]]))) await kw('ir.model.access', 'create', [{ name: 'ledger_setting_shop', model_id: M, group_id: grpShop, perm_read: true, perm_write: false, perm_create: false, perm_unlink: false }]);
   let S = await one('x_ledger_setting', []);
   if (!S) S = await kw('x_ledger_setting', 'create', [{ x_name: 'Team Ledger settings', x_rate_km: RATE }]);
