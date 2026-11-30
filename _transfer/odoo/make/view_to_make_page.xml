@@ -89,10 +89,11 @@
           <t t-set="bring" t-value="[r for r in rows if r['bring'] &gt; 0]"/>
           <!-- 30 Nov 2026 (owner): the same transfer also brings the components SMBF lacks for what it still has to make
                (need3 of the made-by-us rows, exploded through the SMBF bill of materials) when smbfoods holds them.
-               Components that are themselves on the list above as ordered products are left to their own row. -->
+               Components that are themselves on the list above as ordered products are left to their own row. SMBF's
+               stock of a component is counted in its production stock (location 64, OF-OG/Stock), as the MO entry does. -->
           <t t-set="cb" t-value="E['mrp.bom'].sudo()._bom_find(E['product.product'].sudo().browse([r['p'].id for r in rows if r['bom'] and r['need3'] &gt; 0]), company_id=3, bom_type='normal')"/>
           <t t-set="cl" t-value="[(bl.product_id, bl.product_uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for r in rows if r['bom'] and r['need3'] &gt; 0 and cb.get(r['p']) for (bl, d) in cb[r['p']].explode(r['p'], r['p'].uom_id._compute_quantity(r['need3'], cb[r['p']].product_uom_id) / cb[r['p']].product_qty)[1] if bl.product_id.is_storable]"/>
-          <t t-set="cbring" t-value="[{'p': c, 'need': sum([x[1] for x in cl if x[0] == c]), 'h3': c.with_context(allowed_company_ids=[3]).free_qty, 'h1': c.with_context(allowed_company_ids=[1]).free_qty} for c in list(dict.fromkeys([x[0] for x in cl if x[0] not in products]))]"/>
+          <t t-set="cbring" t-value="[{'p': c, 'need': sum([x[1] for x in cl if x[0] == c]), 'h3': c.with_context(location=64).free_qty, 'h1': c.with_context(allowed_company_ids=[1]).free_qty} for c in list(dict.fromkeys([x[0] for x in cl if x[0] not in products]))]"/>
           <t t-set="cbring" t-value="[dict(x, bring=round(max(0, min(x['need'] - max(0, x['h3']), max(0, x['h1']))), 3)) for x in cbring]"/>
           <t t-set="cbring" t-value="[x for x in cbring if x['bring'] &gt; 0]"/>
           <t t-set="rows" t-value="[x[3] for x in sorted([(0 if r['need'] &gt; 0 else 1, -r['need'], i, r) for i, r in enumerate(rows)])]"/>
