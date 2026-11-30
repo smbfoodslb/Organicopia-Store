@@ -163,7 +163,7 @@
           if(all&amp;&amp;mks.length&gt;1){all.hidden=false;all.addEventListener('click',function(){var by={},txt=[];
             Array.prototype.forEach.call(document.querySelectorAll('.mkbtn[data-pid]'),function(b){var co=+b.getAttribute('data-co');(by[co]=by[co]||[]).push(b);});
             [3,1].forEach(function(co){if(by[co]){txt.push((co===3?'SMBF':'smbfoods')+':');by[co].forEach(function(b){txt.push('  '+b.getAttribute('data-need')+' × '+b.getAttribute('data-name'));});}});
-            show('Create all manufacturing orders?',txt.join('\n')+'\n\nThis opens one entry with these products. You can change the quantities there, then press "Create and confirm".','Open the entry',false,function(){
+            show('Create all manufacturing orders?',txt.join('\n')+(Object.keys(by).length&gt;1?'\n\nThis makes two entries, one per company. The SMBF one opens first; the smbfoods one waits under "MO · Multiple". Change the quantities if needed, then press "Create and confirm" on each.':'\n\nThis opens one entry with these products. You can change the quantities there, then press "Create and confirm".'),'Open the entry',false,function(){
               var cos=Object.keys(by).map(Number).sort(function(x,y){return y-x;}),ids=[];
               (function next(i){if(i&gt;=cos.length){location.href='/odoo/m-x_mo_batch/'+ids[0];return;}
                 var co=cos[i],notes=[];by[co].forEach(function(b){var n=b.getAttribute('data-note');if(n){notes.push(b.getAttribute('data-name')+' - '+n.replace(/\n/g,'; '));}});
