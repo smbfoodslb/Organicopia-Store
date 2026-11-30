@@ -1,6 +1,8 @@
 <data>
-  <!-- manufacturing order form: "Melissa's PIN", only while the order is new (auto_mo_melissa_pin.py) -->
-  <xpath expr="//field[@name='bom_id']" position="after">
-    <field name="x_pin" string="Melissa's PIN" password="True" invisible="id" placeholder="Shop tablet: needed to start an order"/>
+  <!-- manufacturing order form: "Melissa's PIN" on its own labelled line under the Bill of Material, only while the order
+       is new (auto_mo_melissa_pin.py). 30 Nov 2026: moved out of the bill-of-material row, where it had no label and was
+       squeezed off the tablet screen. -->
+  <xpath expr="//div[@name='bom_div']" position="after">
+    <field name="x_pin" string="Melissa's PIN" password="True" invisible="id" placeholder="Needed to start an order on the shop tablet"/>
   </xpath>
 </data>
