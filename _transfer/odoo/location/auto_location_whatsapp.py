@@ -10,6 +10,7 @@
 # In both cases: when the sender is a known contact, the target is the delivery address of that contact's latest
 # confirmed, undelivered order of the last 60 days; with no such order, the contact itself. No note is written on the
 # order (owner, 28 Nov 2026); only the to-do for a link that cannot be read.
+# 1 Dec 2026: with no open order on that contact, an open order of another contact with the same phone number.
 # Points outside Lebanon and messages we sent are ignored.
 OWNER = 6
 MARKS = ('maps.app.goo.gl/', 'goo.gl/maps/', 'google.com/maps', 'maps.google.', 'g.co/kgs/')
@@ -43,6 +44,13 @@ for wm in records.sudo():
         continue
     since = datetime.datetime.now() - datetime.timedelta(days=60)
     order = env['sale.order'].sudo().search([('state', '=', 'sale'), ('delivery_status', '!=', 'full'), ('date_order', '>=', since), '|', '|', ('partner_id', '=', partner.id), ('partner_shipping_id', '=', partner.id), ('partner_id.commercial_partner_id', '=', partner.commercial_partner_id.id)], order='date_order desc', limit=1)
+    if not order and partner.phone_sanitized:
+        # 1 Dec 2026 (owner): the same person can exist twice, once from the WhatsApp chat and once from the website
+        # checkout (case of S100332). With no open order on the chat's contact, the open order of another contact with
+        # the same phone number is used.
+        same = env['res.partner'].sudo().search([('phone_sanitized', '=', partner.phone_sanitized), ('id', '!=', partner.id)])
+        if same:
+            order = env['sale.order'].sudo().search([('state', '=', 'sale'), ('delivery_status', '!=', 'full'), ('date_order', '>=', since), '|', ('partner_id', 'in', same.ids), ('partner_shipping_id', 'in', same.ids)], order='date_order desc', limit=1)
     target = order.partner_shipping_id if order else partner
     if lat is not None:
         target.write({'x_map_link': '%.7f, %.7f' % (lat, lng), 'partner_latitude': lat, 'partner_longitude': lng})
