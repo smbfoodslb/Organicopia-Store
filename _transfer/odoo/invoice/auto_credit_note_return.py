@@ -66,7 +66,8 @@ for move in records:
     # 1 Dec 2026 (owner): a returned product that is tracked by lot but comes back with no lot (its delivery went out
     # without one, or it was sold before Odoo) gets the catch-all lot "00000", so the receipt can be validated in one
     # go. Whoever has the real lot from the pack changes it on the receipt before validating. An existing "00000" lot
-    # of the product is used (shared one first, then the company's); otherwise a shared one is created.
+    # of the product is used (shared one first, then the company's); otherwise one is created (shared, or the company's own
+    # when another company already holds a "00000" for the product).
     nolot = []
     for ret in made:
         if ret.state == 'draft':
@@ -80,8 +81,12 @@ for move in records:
             if not todo:
                 continue
             Lot = env['stock.lot'].sudo()
-            lots = Lot.search([('product_id', '=', mv.product_id.id), ('name', '=', '00000'), ('company_id', 'in', [False, ret.company_id.id])])
-            lot = lots.filtered(lambda x: not x.company_id)[:1] or lots[:1] or Lot.create({'name': '00000', 'product_id': mv.product_id.id, 'company_id': False})
+            lots = Lot.search([('product_id', '=', mv.product_id.id), ('name', '=', '00000')])
+            lot = lots.filtered(lambda x: not x.company_id)[:1] or lots.filtered(lambda x: x.company_id == ret.company_id)[:1]
+            if not lot:
+                # a "00000" that belongs to another company only cannot be used here, and Odoo then refuses a shared
+                # one with the same name: this company gets its own
+                lot = Lot.create({'name': '00000', 'product_id': mv.product_id.id, 'company_id': ret.company_id.id if lots else False})
             todo.write({'lot_id': lot.id})
             nolot.append(mv.product_id.display_name)
     if made:
