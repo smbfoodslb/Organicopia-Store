@@ -63,10 +63,33 @@ for move in records:
             made |= ret
         else:
             missing += ['%g x %s' % (l.quantity, l.product_id.display_name) for l in loose]
+    # 1 Dec 2026 (owner): a returned product that is tracked by lot but comes back with no lot (its delivery went out
+    # without one, or it was sold before Odoo) gets the catch-all lot "00000", so the receipt can be validated in one
+    # go. Whoever has the real lot from the pack changes it on the receipt before validating. An existing "00000" lot
+    # of the product is used (shared one first, then the company's); otherwise a shared one is created.
+    nolot = []
+    for ret in made:
+        if ret.state == 'draft':
+            ret.action_confirm()
+        if ret.state in ('confirmed', 'waiting'):
+            ret.action_assign()
+        for mv in ret.move_ids.filtered(lambda m: m.state not in ('done', 'cancel') and m.has_tracking == 'lot'):
+            if not mv.move_line_ids:
+                continue
+            todo = mv.move_line_ids.filtered(lambda l: not l.lot_id and not l.lot_name)
+            if not todo:
+                continue
+            Lot = env['stock.lot'].sudo()
+            lots = Lot.search([('product_id', '=', mv.product_id.id), ('name', '=', '00000'), ('company_id', 'in', [False, ret.company_id.id])])
+            lot = lots.filtered(lambda x: not x.company_id)[:1] or lots[:1] or Lot.create({'name': '00000', 'product_id': mv.product_id.id, 'company_id': False})
+            todo.write({'lot_id': lot.id})
+            nolot.append(mv.product_id.display_name)
     if made:
         note = 'Return prepared for the goods of this credit note: %s. Validate it when the goods are back; cancel it if they are not coming back.' % ', '.join(made.mapped('name'))
         if missing:
             note += ' No delivery found to return: %s.' % '; '.join(missing)
+        if nolot:
+            note += ' No lot was known for %s: lot 00000 was put on the receipt, change it there if the pack shows the real one.' % '; '.join(nolot)
         move.message_post(body=note)
     elif seen:
         move.message_post(body='No return was prepared: no delivery of a sales order was found for %s. Return the goods by hand if they are coming back.' % ('; '.join(missing) or 'these products'))
