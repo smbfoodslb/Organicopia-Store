@@ -91,8 +91,13 @@
                (need3 of the made-by-us rows, exploded through the SMBF bill of materials) when smbfoods holds them.
                Components that are themselves on the list above as ordered products are left to their own row. SMBF's
                stock of a component is counted in its production stock (location 64, OF-OG/Stock), as the MO entry does. -->
-          <t t-set="cb" t-value="E['mrp.bom'].sudo()._bom_find(E['product.product'].sudo().browse([r['p'].id for r in rows if r['bom'] and r['need3'] &gt; 0]), company_id=3, bom_type='normal')"/>
-          <t t-set="cl" t-value="[(bl.product_id, bl.product_uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for r in rows if r['bom'] and r['need3'] &gt; 0 and cb.get(r['p']) for (bl, d) in cb[r['p']].explode(r['p'], r['p'].uom_id._compute_quantity(r['need3'], cb[r['p']].product_uom_id) / cb[r['p']].product_qty)[1] if bl.product_id.is_storable]"/>
+          <!-- 1 Dec 2026 (owner): an open "several manufacturing orders" entry counts too: when a quantity was raised there,
+               the components are worked out on the larger of the two (what deliveries need, what the entry says) -->
+          <t t-set="el3" t-value="E['x_mo_batch_line'].sudo().search([('x_batch_id.x_state', '!=', 'done'), ('x_batch_id.x_company_id', 'in', [3, False]), ('x_mo_id', '=', False), ('x_qty', '&gt;', 0), ('x_product_id', '!=', False)])"/>
+          <t t-set="tm3" t-value="{r['p']: r['need3'] for r in rows if r['bom'] and r['need3'] &gt; 0}"/>
+          <t t-set="tm3" t-value="{p: max(tm3.get(p, 0), sum([l.x_qty for l in el3 if l.x_product_id == p])) for p in list(tm3) + [l.x_product_id for l in el3]}"/>
+          <t t-set="cb" t-value="E['mrp.bom'].sudo()._bom_find(E['product.product'].sudo().browse([p.id for p in tm3]), company_id=3, bom_type='normal')"/>
+          <t t-set="cl" t-value="[(bl.product_id, bl.product_uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for p in tm3 if cb.get(p) for (bl, d) in cb[p].explode(p, p.uom_id._compute_quantity(tm3[p], cb[p].product_uom_id) / cb[p].product_qty)[1] if bl.product_id.is_storable]"/>
           <t t-set="cbring" t-value="[{'p': c, 'need': sum([x[1] for x in cl if x[0] == c]), 'h3': max(0, c.with_context(location=64).free_qty), 'a3': max(0, c.with_context(allowed_company_ids=[3]).free_qty), 'h1': c.with_context(allowed_company_ids=[1]).free_qty} for c in list(dict.fromkeys([x[0] for x in cl if x[0] not in products]))]"/>
           <!-- first from SMBF's own other locations (mv, an internal transfer to the production stock), then from smbfoods -->
           <t t-set="cbring" t-value="[dict(x, short=max(0, x['need'] - x['h3']), o3=max(0, x['a3'] - x['h3'])) for x in cbring]"/>
@@ -102,8 +107,13 @@
           <!-- 30 Nov 2026 (owner): the same inside smbfoods for what it still has to make (need1): components missing in
                its production stock (location 48, NO-OG/Stock) and held in its other warehouse are moved there. Nothing is
                ever brought from SMBF to smbfoods. -->
-          <t t-set="cb1" t-value="E['mrp.bom'].sudo()._bom_find(E['product.product'].sudo().browse([r['p'].id for r in rows if r['bom'] and r['need1'] &gt; 0]), company_id=1, bom_type='normal')"/>
-          <t t-set="cl1" t-value="[(bl.product_id, bl.product_uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for r in rows if r['bom'] and r['need1'] &gt; 0 and cb1.get(r['p']) for (bl, d) in cb1[r['p']].explode(r['p'], r['p'].uom_id._compute_quantity(r['need1'], cb1[r['p']].product_uom_id) / cb1[r['p']].product_qty)[1] if bl.product_id.is_storable]"/>
+          <!-- 1 Dec 2026 (owner): an open "several manufacturing orders" entry counts too: when a quantity was raised there,
+               the components are worked out on the larger of the two (what deliveries need, what the entry says) -->
+          <t t-set="el1" t-value="E['x_mo_batch_line'].sudo().search([('x_batch_id.x_state', '!=', 'done'), ('x_batch_id.x_company_id', 'in', [1]), ('x_mo_id', '=', False), ('x_qty', '&gt;', 0), ('x_product_id', '!=', False)])"/>
+          <t t-set="tm1" t-value="{r['p']: r['need1'] for r in rows if r['bom'] and r['need1'] &gt; 0}"/>
+          <t t-set="tm1" t-value="{p: max(tm1.get(p, 0), sum([l.x_qty for l in el1 if l.x_product_id == p])) for p in list(tm1) + [l.x_product_id for l in el1]}"/>
+          <t t-set="cb1" t-value="E['mrp.bom'].sudo()._bom_find(E['product.product'].sudo().browse([p.id for p in tm1]), company_id=1, bom_type='normal')"/>
+          <t t-set="cl1" t-value="[(bl.product_id, bl.product_uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for p in tm1 if cb1.get(p) for (bl, d) in cb1[p].explode(p, p.uom_id._compute_quantity(tm1[p], cb1[p].product_uom_id) / cb1[p].product_qty)[1] if bl.product_id.is_storable]"/>
           <t t-set="cm1" t-value="[{'p': c, 'co': 1, 'need': sum([x[1] for x in cl1 if x[0] == c]), 'h3': max(0, c.with_context(location=48).free_qty), 'a3': max(0, c.with_context(allowed_company_ids=[1]).free_qty)} for c in list(dict.fromkeys([x[0] for x in cl1]))]"/>
           <t t-set="cm1" t-value="[dict(x, o3=max(0, x['a3'] - x['h3']), short=max(0, x['need'] - x['h3'])) for x in cm1]"/>
           <t t-set="cm1" t-value="[dict(x, mv=round(min(x['short'], x['o3']), 3)) for x in cm1]"/>
@@ -122,7 +132,7 @@
             <!-- 1 Dec 2026 (owner): the quantities can be changed, to bring more than is needed -->
             <div class="st" style="margin-bottom:8px">The quantities are what is needed. Change one to bring more, up to what is available; 0 leaves that line out.</div>
             <button type="button" class="btn" id="bringbtn" t-out="'Bring from smbfoods' if (bring or cbring) else 'Move to production stock'"/>
-            <div class="st"><t t-if="bring or cbring">One transfer for everything from smbfoods: purchase order, receipt and bill in SMBF; sales order, delivery and invoice in smbfoods. </t><t t-if="cmove">Stock a company already holds in its other warehouse is moved to its own production stock by an internal transfer, with no invoice.</t></div>
+            <div class="st"><t t-if="bring or cbring">One transfer for everything from smbfoods: purchase order, receipt and bill in SMBF; sales order, delivery and invoice in smbfoods. </t><t t-if="cmove">Stock a company already holds in its other warehouse is moved to its own production stock by an internal transfer, with no invoice.</t><t t-if="el3 or el1"> Quantities in an open manufacturing entry (not yet created) are counted.</t></div>
           </div>
           <div class="chips">
             <button type="button" class="chip on" data-f="all">All</button>
