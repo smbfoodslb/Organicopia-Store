@@ -50,9 +50,12 @@ if not env.context.get('smb_no_merge'):
             if not similar(a.name, b.name):
                 continue
             label = '%s (contact %s, created %s)' % (b.name, b.id, b.create_date.strftime('%d %b %Y'))
+            # a savepoint by hand ("with" is not allowed in this code): a merge that fails is undone and the save goes on
+            sp = env.cr.savepoint()
             try:
-                with env.cr.savepoint():
-                    Wizard.with_context(smb_no_merge=True)._merge([a.id, b.id], a, extra_checks=False)
+                Wizard.with_context(smb_no_merge=True)._merge([a.id, b.id], a, extra_checks=False)
                 a.with_context(smb_no_merge=True).message_post(body='Merged automatically with the duplicate contact %s: same phone number and a similar name.' % label)
+                sp.close(rollback=False)
             except Exception as e:
+                sp.close(rollback=True)
                 log('Contact merge skipped for %s and %s: %s' % (a.id, b.id, e), level='warning')
