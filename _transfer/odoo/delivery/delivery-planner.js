@@ -27,7 +27,7 @@
   function nice(d) { if (!d) { return ''; } var x = new Date(d + 'T12:00:00Z'); return x.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' }); }
   function pickDay() { var el = document.getElementById('day'); return (el && el.value) || (S.run && S.run.x_date) || today(); }
   /* ticked by default when the delivery's date in Odoo is the day chosen at the top, or earlier (late) - owner, 29 Nov 2026 */
-  function autoTick(day) { S.stops.forEach(function (s) { s.on = s.dflt && !!s.sched && s.sched <= day; }); }
+  function autoTick(day) { S.stops.forEach(function (s) { if (!s.pick) { s.on = s.dflt && !!s.sched && s.sched <= day; } }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function dur(min) { return min >= 60 ? Math.floor(min / 60) + ' h ' + ('0' + (min % 60)).slice(-2) + ' min' : min + ' min'; }
@@ -136,6 +136,45 @@
         });
       });
     });
+  }
+
+  /* Pick-up stop (owner, 1 Dec 2026): a stop at a customer with no delivery, e.g. to collect returned goods. It has no
+     transfer: its id is minus the contact's id, and it is saved in the stop order with "pickup" (the contact) and "note". */
+  var PF = ['name', 'commercial_company_name', 'street', 'street2', 'city', 'state_id', 'phone', 'partner_latitude', 'partner_longitude', 'x_map_link', 'parent_id', 'x_delivery_short'];
+  function pickStop(c, note, on) {
+    var has = !!(c.partner_latitude || c.partner_longitude), nm = c.x_delivery_short || c.name || c.commercial_company_name || '';
+    if (c.parent_id && c.name && c.parent_id[1] && c.name.toLowerCase().indexOf(c.parent_id[1].toLowerCase()) < 0) { nm = c.parent_id[1] + ', ' + c.name; }
+    return { id: -c.id, pick: true, note: note || 'Pick up returns', picking: 'Pick-up', more: [], order: 'Pick-up', sale: 0, fly: false, retail: false, collect: 'account', due: 0, custom: 0, total: 0,
+      partner: c.id, parent: c.parent_id ? c.parent_id[0] : 0, mate: 0, g: -c.id, name: nm, phone: c.phone || '',
+      addr: [c.street, c.street2, c.city, c.state_id && c.state_id[1]].filter(Boolean).join(', '),
+      town: [c.city, c.state_id && c.state_id[1].replace(/\s*\([A-Z]+\)$/, '')].filter(Boolean).join(', '), hasTown: !!c.city, link: c.x_map_link || '', company: '', site: '',
+      ready: true, invoiced: true, lat: has ? c.partner_latitude : null, lng: has ? c.partner_longitude : null, pin: has ? 'saved' : 'none', other: '', sched: '', dflt: false, on: on !== false };
+  }
+  function loadPickups() {
+    var want = [];
+    if (S.run) { try { JSON.parse(S.run.x_stop_order || '[]').forEach(function (p, i) { if (p.pickup) { want.push({ id: p.pickup, note: p.note, at: i }); } }); } catch (e) { } }
+    if (!want.length) { return Promise.resolve(); }
+    return rpc('res.partner', 'read', [want.map(function (w) { return w.id; })], { fields: PF }).then(function (ps) {
+      want.forEach(function (w) { var c = ps.filter(function (p) { return p.id === w.id; })[0]; if (c && !byId(-c.id)) { S.stops.splice(Math.min(w.at, S.stops.length), 0, pickStop(c, w.note, true)); } });
+    });
+  }
+  function pickSearch() {
+    var q = (document.getElementById('pickq') || {}).value || ''; q = q.trim();
+    S.msg = ''; S.err = '';
+    if (q.length < 2) { S.err = 'Type at least two letters of the customer\'s name.'; return render(); }
+    rpc('res.partner', 'search_read', [[['name', 'ilike', q], ['type', 'in', ['contact', 'delivery']]]], { fields: ['display_name', 'city'], limit: 12, order: 'name' }).then(function (r) {
+      S.pickq = q; S.pickRes = r; if (!r.length) { S.err = 'No contact found for "' + q + '".'; } render();
+    }).catch(function (e) { S.err = 'Search failed: ' + e.message; render(); });
+  }
+  function pickAdd(pid) {
+    if (pid === 1) { S.err = 'That contact cannot be a pick-up stop.'; return render(); }
+    if (byId(-pid)) { S.err = 'That pick-up stop is already in the list.'; return render(); }
+    rpc('res.partner', 'read', [[pid]], { fields: PF }).then(function (ps) {
+      var st = pickStop(ps[0], '', true); S.stops.unshift(st); S.pickRes = null; S.pickq = ''; S.route = null; S.saved = null;
+      S.msg = 'Pick-up stop added: ' + st.name + '.';
+      var done = function () { drawLine(null); render(); };
+      if (st.lat == null && st.addr && S.map && window.google) { geocodeMissing().then(done); } else { done(); }
+    }).catch(function (e) { S.err = 'Not added: ' + e.message; render(); });
   }
 
   function loadMaps() {
@@ -359,6 +398,7 @@
       x_date: day, x_who: who, x_vehicle: veh, x_stops: S.route.order.length, x_km: Math.round(S.route.km * 10) / 10, x_minutes: S.route.minutes, x_route_url: routeUrl(),
       x_stop_order: JSON.stringify(S.route.order.map(function (id) { var s = byId(id); return s.virtual ? { picking: FLY, name: s.name, lat: s.lat, lng: s.lng, orders: [].concat.apply([], flyOrders().map(function (f) { return [{ picking: f.id, ref: f.picking, order: f.order, name: f.name }].concat((f.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: f.order, name: f.name }; })); })) } : { picking: s.id, ref: s.picking, order: s.order, name: s.name, lat: s.lat, lng: s.lng, group: (s.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: s.order, name: s.name }; }).concat([].concat.apply([], members(s.g).filter(function (m) { return m !== s; }).map(function (m) { return [{ picking: m.id, ref: m.picking, order: m.order, name: m.name }].concat((m.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: m.order, name: m.name }; })); }))) }; }))
     };
+    var so = JSON.parse(vals.x_stop_order); so.forEach(function (o) { var st = byId(o.picking); if (st && st.pick) { o.pickup = st.partner; o.note = (st.note || '').trim() || 'Pick up returns'; } }); vals.x_stop_order = JSON.stringify(so);
     S.busy = true; render();
     var p = S.run ? rpc('x_delivery_run', 'write', [[S.run.id], vals]).then(function () { return S.run.id; }) : rpc('x_delivery_run', 'create', [Object.assign({ x_state: 'draft', x_name: 'Delivery run' }, vals)]);
     p.then(function (id) { id = Array.isArray(id) ? id[0] : id; return runAction(FINISH, id).then(function () { return rpc('x_delivery_run', 'read', [[id]], { fields: ['x_name', 'x_route_code', 'x_state', 'x_driver_phone', 'x_note', 'x_entry_id', 'x_collect_text'] }); }); })
@@ -408,6 +448,8 @@
     if (S.msg) { h += '<div class="msg">' + esc(S.msg) + '</div>'; }
     if (S.pinFor) { h += '<div class="msg">Click the place on the map for <b>' + esc(byId(S.pinFor).name) + '</b>. <button class="small" data-a="nopin">Cancel</button></div>'; }
     h += '<h2>Stops (' + ticked().length + ' of ' + S.stops.length + ' ticked)</h2>';
+    h += '<div class="box" style="margin-bottom:9px"><b>Add a pick-up stop</b> <span class="leg">(no delivery: returns to collect, something to fetch)</span><div style="display:flex;gap:6px;margin-top:6px"><input id="pickq" type="text" placeholder="Customer name" value="' + esc(S.pickq || '') + '" style="flex:1;padding:6px;border:1px solid #b9c9c5;border-radius:6px;font:inherit"><button class="small" data-a="picksearch" style="margin:0">Search</button></div>' +
+      (S.pickRes && S.pickRes.length ? '<div style="margin-top:6px">' + S.pickRes.map(function (r) { return '<button class="small" data-a="pickadd" data-id="' + r.id + '">' + esc(r.display_name.replace(/\n[\s\S]*/, '')) + (r.city ? ' · ' + esc(r.city) : '') + '</button>'; }).join('') + '</div>' : '') + '</div>';
     if (!S.stops.length) { h += '<div class="box">No open deliveries.</div>'; }
     /* Orders that are one stop are drawn together in one box, so the list shows stops, not orders (owner, 24 Nov 2026). */
     var drawn = {}, boxes = [];
@@ -418,6 +460,16 @@
         h += '<div class="grp"><div class="grphead">One stop · ' + esc(names(m[0])) + ' · ' + m.length + ' orders' + (tot > 0.005 ? ' · <span class="tag bad">Collect $' + tot.toFixed(2) + ' in total</span>' : '') + '</div>';
       }
       m.forEach(function (s) {
+      if (s.pick) {
+        h += '<div class="stop' + (s.on ? '' : ' off') + '" style="border-color:#6b3fa0"><div class="top"><input type="checkbox" data-a="tick" data-id="' + s.id + '"' + (s.on ? ' checked' : '') + '><div class="grow"><b>' + esc(s.name) + '</b> · Pick-up' +
+          '<div class="addr">' + esc(s.addr || 'No address') + (s.phone ? ' · ' + esc(s.phone) : '') + '</div>' +
+          '<span class="tag" style="background:#ece3f6;color:#4a2a78">Pick-up, no delivery</span><span class="tag ' + (s.pin === 'saved' ? 'ok">Pin saved' : s.pin === 'approx' ? 'warn">Pin is a guess' : 'bad">No location') + '</span><br>' +
+          '<input class="picknote" data-id="' + s.id + '" type="text" maxlength="120" value="' + esc(s.note || '') + '" placeholder="What to pick up" style="width:100%;box-sizing:border-box;padding:5px;border:1px solid #b9c9c5;border-radius:6px;font:inherit;margin:4px 0">' +
+          (s.pin === 'approx' ? '<button class="small" data-a="okpin" data-id="' + s.id + '">Pin is right</button>' : '') +
+          '<button class="small" data-a="pin" data-id="' + s.id + '">' + (s.pin === 'saved' ? 'Move pin' : 'Set pin') + '</button><button class="small" data-a="pickdel" data-id="' + s.id + '">Remove</button>' +
+          (/^https?:\/\//.test(s.link) ? '<a class="leg" target="_blank" rel="noopener" href="' + esc(s.link) + '">Open customer\'s map link</a>' : '') + '</div></div></div>';
+        return;
+      }
       h += '<div class="stop' + (s.on ? '' : ' off') + '"><div class="top"><input type="checkbox" data-a="tick" data-id="' + s.id + '"' + (s.on ? ' checked' : '') + '><div class="grow"><b>' + esc(s.name) + '</b> · ' + esc(s.order) + ' · $' + s.total.toFixed(2) +
         '<div class="addr">' + esc(s.addr || 'No address') + (s.phone ? ' · ' + esc(s.phone) : '') + '</div>' +
         '<span class="tag ' + (s.ready ? 'ok">Ready' : 'warn">Not ready') + '</span>' + (s.sched ? '<span class="tag' + (s.sched < pickDay() ? ' bad">Late · was due ' : s.sched === pickDay() ? ' ok">Due ' : '">Due ') + esc(nice(s.sched)) + '</span>' : '') + (s.more && s.more.length ? '<span class="tag">' + (s.more.length + 1) + ' warehouses, one delivery</span>' : '') + '<span class="tag ' + (s.invoiced ? 'ok">Invoiced' : 'warn">Not invoiced') + '</span><span class="tag">' + esc(s.company) + '</span>' + payTag(s) +
@@ -433,7 +485,7 @@
         (s.collect !== 'collect' || s.fly ? '' : S.amt === s.id ? '<input class="amtin" type="number" min="0" step="0.01" value="' + (s.custom > 0.005 ? s.custom.toFixed(2) : '') + '" placeholder="Amount $" style="width:90px;padding:2px 4px;font-size:12px;margin:4px 4px 0 0"><button class="small" data-a="amtok" data-id="' + s.id + '">OK</button>' : '<button class="small" data-a="amt" data-id="' + s.id + '">Other amount</button>') +
         (function () { if (s.fly || !s.on) { return ''; } var m = members(s.g), out = '';
           if (m.some(function (o) { return o.partner !== s.partner; })) { out += '<button class="small" data-a="split" data-id="' + s.id + '">Split into its own stop</button>'; }
-          var others = [], seen = {}; S.stops.forEach(function (o) { if (o.on && !o.fly && o.g !== s.g && !seen[o.g]) { seen[o.g] = 1; others.push(head(o)); } });
+          var others = [], seen = {}; S.stops.forEach(function (o) { if (o.on && !o.fly && !o.pick && o.g !== s.g && !seen[o.g]) { seen[o.g] = 1; others.push(head(o)); } });
           others.filter(function (o) { return members(o.g).some(function (x) { return linked(s, x); }); }).forEach(function (o) { out += '<button class="small" data-a="join" data-id="' + s.id + '" data-to="' + o.id + '">Combine with ' + esc(names(o)) + '</button>'; });
           if (others.length) { out += '<select class="joinsel" data-id="' + s.id + '" style="width:auto;padding:2px 4px;font-size:12px;margin:4px 4px 0 0"><option value="">Same stop as…</option>' + others.map(function (o) { return '<option value="' + o.id + '">' + esc(names(o)) + '</option>'; }).join('') + '</select>'; }
           return out; })() +
@@ -481,6 +533,9 @@
     else if (a === 'startpin') { S.start.pick = true; S.end.pick = false; S.pinFor = null; S.msg = ''; S.err = ''; render(); }
     else if (a === 'nostartpin') { S.start.pick = false; render(); }
     else if (a === 'okpin') { setPin(s, s.lat, s.lng); }
+    else if (a === 'picksearch') { pickSearch(); }
+    else if (a === 'pickadd') { pickAdd(id); }
+    else if (a === 'pickdel') { if (s.marker) { s.marker.setMap(null); } S.stops = S.stops.filter(function (o) { return o.id !== s.id; }); S.route = null; S.saved = null; drawLine(null); S.msg = 'Pick-up stop removed.'; render(); }
     else if (a === 'fly') { setFly(s, true); }
     else if (a === 'nofly') { setFly(s, false); }
     else if (a === 'handed') { handed(s); }
@@ -504,10 +559,11 @@
     }
   }
 
-  load().then(function () {
+  load().then(loadPickups).then(function () {
     el.innerHTML = '<div id="side"></div><div id="map"></div>';
     document.getElementById('side').addEventListener('click', onClick);
     document.getElementById('side').addEventListener('change', function (e) { if (e.target.id === 'day') { if (!S.run) { autoTick(e.target.value); S.route = null; S.saved = null; drawLine(null); if (S.map && window.google) { S.stops.forEach(marker); S.fly.on = flyOrders().length > 0; marker(S.fly); } } render(); return; }
+      if (e.target.className === 'picknote') { var ps = byId(parseInt(e.target.getAttribute('data-id'), 10)); if (ps) { ps.note = e.target.value; S.saved = null; } return; }
       if (e.target.id === 'startmode') { S.start.mode = e.target.value; S.start.pick = false; S.route = null; S.saved = null; drawLine(null); startMarker(); render(); }
       if (e.target.id === 'startfirst') { S.start.first = parseInt(e.target.value, 10) || null; S.route = null; S.saved = null; drawLine(null); render(); }
       if (e.target.id === 'endmode') { S.end.mode = e.target.value; S.end.pick = false; S.route = null; S.saved = null; drawLine(null); endMarker(); render(); }

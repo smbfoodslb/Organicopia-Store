@@ -98,6 +98,15 @@ for run in records.sudo():
             page.append({'n': number, 'title': 'FlyPost drop-off', 'what': 'hand over %s' % ', '.join(o.get('order', '') for o in stop.get('orders')), 'collect': False,
                          'lat': stop.get('lat'), 'lng': stop.get('lng'), 'people': []})
             continue
+        if stop.get('pickup'):
+            # pick-up stop (owner, 1 Dec 2026): a stop at a customer with no delivery, e.g. returned goods to collect
+            pp = env['res.partner'].sudo().browse(int(stop.get('pickup') or 0)).exists()
+            note = (stop.get('note') or '').strip() or 'Pick up returns'
+            parts.append('%d) %s: PICK-UP, %s' % (number, stop.get('name', ''), note))
+            page.append({'n': number, 'title': stop.get('name', ''), 'what': 'PICK-UP: %s' % note, 'collect': False, 'pickup': True, 'lat': stop.get('lat'), 'lng': stop.get('lng'),
+                         'people': [{'name': stop.get('name') or pp.display_name or '', 'phone': pp.phone or pp.commercial_partner_id.phone or '',
+                                     'addr': ', '.join(x for x in [pp.street, pp.street2, pp.city] if x)}] if pp else []})
+            continue
         # one stop can hold several orders: two companies' invoices for one customer, or two names at
         # one address combined in the planner (stop['group']). Total first, then the breakdown.
         rows = []
@@ -149,6 +158,10 @@ for run in records.sudo():
         for stop in stops:
             stop_no += 1  # same numbering as the stop list above
             if stop.get('orders') is not None:
+                continue
+            if stop.get('pickup'):
+                # a pick-up has its own line, numbered minus the contact's id, so the driver can report it
+                wanted.append((-int(stop.get('pickup')), 'PICK-UP · %s · %s' % (stop.get('name', ''), (stop.get('note') or '').strip() or 'Pick up returns'), stop_no))
                 continue
             for item in [stop] + (stop.get('group') or []):
                 pk = env['stock.picking'].sudo().browse(int(item.get('picking') or 0)).exists()

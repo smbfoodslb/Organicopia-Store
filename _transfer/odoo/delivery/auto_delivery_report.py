@@ -16,7 +16,9 @@ for rep in records.sudo():
         photos = [ph for ph in (rep.x_photo1, rep.x_photo2, rep.x_photo3) if ph]
         lines = run.x_line_ids.filtered(lambda l: l.x_stop == rep.x_stop) if run else run
         if run and run.x_date and (today - run.x_date).days <= 7 and lines and photos:
-            partners = env['stock.picking'].sudo().browse(lines.mapped('x_picking')).exists().mapped('partner_id')
+            partners = env['stock.picking'].sudo().browse([x for x in lines.mapped('x_picking') if x > 0]).exists().mapped('partner_id')
+            # a pick-up stop's line is numbered minus the contact's id (1 Dec 2026)
+            partners |= env['res.partner'].sudo().browse([-x for x in lines.mapped('x_picking') if x < 0]).exists()
             partner = partners.filtered(lambda q: q.id == rep.x_partner)[:1] or partners[:1]
             who = dict(run._fields['x_who'].selection).get(run.x_who, '') if run.x_who else ''
             ret = env['x_delivery_return'].sudo().create({

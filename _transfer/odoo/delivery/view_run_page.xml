@@ -89,10 +89,11 @@
                 </div>
               </t>
               <t t-set="sl" t-value="lines.filtered(lambda l: l.x_stop == st['n'])"/>
-              <div t-if="sl" class="rep" t-att-data-stop="st['n']">
+              <div t-if="sl" class="rep" t-att-data-stop="st['n']" t-att-data-pick="'1' if st.get('pickup') else None">
                 <t t-set="r" t-value="sl[0].x_report"/>
-                <div t-if="r == 'delivered'" class="st ok">Reported: delivered</div>
-                <div t-if="r == 'failed'" class="st no">Reported: not delivered<t t-if="sl[0].x_report_note">, <t t-out="sl[0].x_report_note"/></t></div>
+                <t t-set="pu" t-value="bool(st.get('pickup'))"/>
+                <div t-if="r == 'delivered'" class="st ok">Reported: <t t-out="'picked up' if pu else 'delivered'"/></div>
+                <div t-if="r == 'failed'" class="st no">Reported: not <t t-out="'picked up' if pu else 'delivered'"/><t t-if="sl[0].x_report_note">, <t t-out="sl[0].x_report_note"/></t></div>
                 <t t-foreach="st.get('cash') or []" t-as="c">
                   <t t-set="en" t-value="cashdone.get(c['sale'])"/>
                   <div t-if="en and en.x_state == 'expected' and not locked" class="cash" data-m="cash" data-o="collect">
@@ -112,11 +113,11 @@
                   <div t-elif="en and en.x_state == 'rejected'" class="st no">Cash not collected<t t-if="len(st.get('cash')) &gt; 1"> for <t t-out="c['order']"/></t></div>
                 </t>
                 <t t-if="not locked">
-                  <button type="button" t-attf-class="b ok #{'on' if r == 'delivered' else ''}" data-s="delivered">Delivered</button>
-                  <button type="button" t-attf-class="b no #{'on' if r == 'failed' else ''}" data-s="failed">Not delivered</button>
+                  <button type="button" t-attf-class="b ok #{'on' if r == 'delivered' else ''}" data-s="delivered"><t t-out="'Picked up' if pu else 'Delivered'"/></button>
+                  <button type="button" t-attf-class="b no #{'on' if r == 'failed' else ''}" data-s="failed"><t t-out="'Not picked up' if pu else 'Not delivered'"/></button>
                   <div class="why" hidden="hidden">
                     <input type="text" maxlength="200" placeholder="Why? (closed, refused, no time...)"/>
-                    <button type="button" class="b no on" data-s="send">Send "Not delivered"</button>
+                    <button type="button" class="b no on" data-s="send">Send "<t t-out="'Not picked up' if pu else 'Not delivered'"/>"</button>
                   </div>
                   <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
                 </t>
@@ -124,10 +125,10 @@
               <!-- 27 Nov 2026 (owner): "Return?" - the driver photographs the customer's return invoice (or the returned goods);
                    posted as an x_delivery_report named "return" with up to three photos, see auto_delivery_report.py -->
               <div t-if="sl" class="ret" t-att-data-stop="st['n']">
-                <t t-set="rp" t-value="request.env['stock.picking'].sudo().browse(sl.mapped('x_picking')).exists().mapped('partner_id')"/>
+                <t t-set="rp" t-value="request.env['stock.picking'].sudo().browse([x for x in sl.mapped('x_picking') if x &gt; 0]).exists().mapped('partner_id') | request.env['res.partner'].sudo().browse([-x for x in sl.mapped('x_picking') if x &lt; 0]).exists()"/>
                 <t t-set="rn" t-value="request.env['x_delivery_return'].sudo().search_count([('x_run_id', '=', run.id), ('x_stop', '=', st['n'])])"/>
-                <a href="#" class="retl">Return?</a><span t-if="rn" class="retn"> · <t t-out="rn"/> return report(s) sent</span>
-                <div class="retb" hidden="hidden">
+                <a href="#" class="retl"><t t-out="'Photo of the return invoice' if st.get('pickup') else 'Return?'"/></a><span t-if="rn" class="retn"> · <t t-out="rn"/> return report(s) sent</span>
+                <div class="retb" t-att-hidden="None if st.get('pickup') and not rn else 'hidden'">
                   <div class="rett">Take a photo of the return invoice. If there is no return invoice, take a photo of the returned products.</div>
                   <select t-if="len(rp) &gt; 1" class="retp"><t t-foreach="rp" t-as="pp"><option t-att-value="pp.id" t-out="pp.display_name"/></t></select>
                   <input type="file" class="retf" accept="image/*" multiple="multiple"/>
@@ -206,16 +207,16 @@
           /* a tap by mistake must not report a stop: every report is confirmed in a pop-up first (owner, 25 Nov 2026) */
           var ask = document.getElementById('ask'), pending = null;
           function confirmFirst(box, status, note, btn) {
-            var stop = box.closest('.stop'), title = stop.querySelector('.t').textContent, ok = status === 'delivered', lines = [title], cash = [];
+            var stop = box.closest('.stop'), title = stop.querySelector('.t').textContent, ok = status === 'delivered', lines = [title], cash = [], pu = box.getAttribute('data-pick') === '1';
             var wh = 0;
             if (ok) { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { if (d.getAttribute('data-m') === 'cash') { cash.push('$' + (parseFloat(d.querySelector('input').value) || 0).toFixed(2)); } else { wh += 1; } }); }
             if (cash.length) { lines.push('Cash received: ' + cash.join(' + ')); }
             if (wh) { lines.push('Pays by Whish: nothing collected'); }
             if (!ok) { lines.push(note ? 'Reason: ' + note : 'No reason written'); }
             var q = document.getElementById('askq'), y = document.getElementById('asky');
-            q.textContent = 'Stop ' + box.getAttribute('data-stop') + ': ' + (ok ? 'delivered?' : 'NOT delivered?'); q.className = 'askq ' + (ok ? '' : 'no');
+            q.textContent = 'Stop ' + box.getAttribute('data-stop') + ': ' + (pu ? (ok ? 'picked up?' : 'NOT picked up?') : (ok ? 'delivered?' : 'NOT delivered?')); q.className = 'askq ' + (ok ? '' : 'no');
             document.getElementById('askd').textContent = lines.join(' · ');
-            y.textContent = ok ? 'Yes, delivered' : 'Yes, not delivered'; y.className = 'b on ' + (ok ? 'ok' : 'no');
+            y.textContent = pu ? (ok ? 'Yes, picked up' : 'Yes, not picked up') : (ok ? 'Yes, delivered' : 'Yes, not delivered'); y.className = 'b on ' + (ok ? 'ok' : 'no');
             pending = function () { send(box, status, note, btn); }; ask.hidden = false;
           }
           document.getElementById('askn').addEventListener('click', function () { pending = null; ask.hidden = true; });
