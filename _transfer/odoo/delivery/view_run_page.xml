@@ -35,6 +35,7 @@
         .cash{margin:0 0 10px}.cash label{display:block;font-weight:600;color:#9b1c1c;margin-bottom:4px}
         .cash .lw{font-weight:600;color:#1f5d3a;margin-bottom:4px}
         .cash .sw{display:block;margin-top:6px;background:none;border:0;padding:4px 0;font:inherit;font-size:14px;color:#3b5bdb;text-decoration:underline}
+        .tot{margin:0 0 10px;padding:10px;border:2px solid #9b1c1c;border-radius:10px;background:#fff7f7}.tot label{display:block;font-weight:700;color:#9b1c1c;margin-bottom:4px}.tot input{font:inherit;font-size:22px;font-weight:700;width:170px;padding:9px 10px;border:2px solid #9b1c1c;border-radius:8px}.tot .tn{font-size:13px;color:#555;margin-top:6px}.cash input[readonly]{background:#f3f3f3;border-color:#bbb;color:#333}
         .cash input{font:inherit;font-size:20px;font-weight:700;width:170px;padding:9px 10px;border:2px solid #9b1c1c;border-radius:8px}
         .err{color:#9b1c1c;font-size:15px;margin-top:4px}
         .info{background:#e6efec;border-radius:9px;padding:10px 12px;margin-bottom:12px}
@@ -180,6 +181,31 @@
             var d = b.parentNode, cashNow = d.getAttribute('data-m') === 'cash'; d.setAttribute('data-m', cashNow ? 'whish' : 'cash');
             d.querySelector('.lc').hidden = cashNow; d.querySelector('input').hidden = cashNow; d.querySelector('.lw').hidden = !cashNow;
             b.textContent = cashNow ? b.getAttribute('data-w') : b.getAttribute('data-c'); });
+          /* One stop, several orders to collect (owner, 1 Dec 2026): the driver types ONE total for the stop and the page
+             splits it over the orders in the order shown: each order is filled up to its own amount, anything above
+             goes on the last one, a shortfall is left on the last one(s). The order boxes then only show the split.
+             An order switched to Whish takes no cash and is left out. */
+          function cashOrders(box) { return Array.prototype.filter.call(box.querySelectorAll('.cash'), function (d) { return d.getAttribute('data-m') === 'cash'; }); }
+          function due(box) { var t = 0; cashOrders(box).forEach(function (d) { t += parseFloat(d.querySelector('input').getAttribute('data-exp')) || 0; }); return Math.round(t * 100) / 100; }
+          function split(box) {
+            var ti = box.querySelector('.tot input'); if (!ti) { return; }
+            var left = Math.max(0, Math.round((parseFloat(ti.value) || 0) * 100) / 100), ds = cashOrders(box);
+            ds.forEach(function (d, k) { var i = d.querySelector('input'), exp = parseFloat(i.getAttribute('data-exp')) || 0, a = k === ds.length - 1 ? left : Math.min(left, exp);
+              a = Math.round(a * 100) / 100; i.value = a.toFixed(2); left = Math.round((left - a) * 100) / 100; });
+            var d2 = due(box), got = parseFloat(ti.value) || 0, n = box.querySelector('.tot .tn');
+            n.textContent = 'To collect at this stop: $' + d2.toFixed(2) + (Math.abs(got - d2) &lt; 0.005 ? '.' : got &lt; d2 ? '. Short by $' + (d2 - got).toFixed(2) + '.' : '. $' + (got - d2).toFixed(2) + ' more than due.') + ' It is split over the orders below.';
+          }
+          Array.prototype.forEach.call(document.querySelectorAll('.rep'), function (box) {
+            var all = box.querySelectorAll('.cash'); if (all.length &lt; 2) { return; }
+            Array.prototype.forEach.call(all, function (d) { var i = d.querySelector('input'); i.setAttribute('data-exp', i.value); i.readOnly = true; });
+            var t = document.createElement('div'); t.className = 'tot';
+            t.innerHTML = '&lt;label&gt;Total cash received at this stop ($)&lt;/label&gt;&lt;input type="number" inputmode="decimal" min="0" step="0.01"/&gt;&lt;div class="tn"&gt;&lt;/div&gt;';
+            box.insertBefore(t, all[0]); t.querySelector('input').value = due(box).toFixed(2); split(box);
+            t.querySelector('input').addEventListener('input', function () { box.setAttribute('data-typed', '1'); split(box); });
+          });
+          document.addEventListener('click', function (ev) { var b = ev.target.closest ? ev.target.closest('.sw') : null; if (!b) { return; }
+            var box = b.closest('.rep'), ti = box ? box.querySelector('.tot input') : null; if (!ti) { return; }
+            if (!box.getAttribute('data-typed')) { ti.value = due(box).toFixed(2); } split(box); });
           function send(box, status, note, btn) {
             var fd = new FormData();
             fd.append('csrf_token', C); fd.append('x_name', 'report'); fd.append('x_token', T);
