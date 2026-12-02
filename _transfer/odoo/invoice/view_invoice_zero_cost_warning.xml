@@ -1,11 +1,12 @@
 <data>
   <!-- Customer invoice: Confirm asks first when a stocked product on it has a cost of 0 (SMB, 2 Dec 2026).
        x_zero_cost is computed (compute_invoice_zero_cost.py). The normal Confirm shows when every product has a cost,
-       its twin with a question otherwise. Same pattern as the manufacturing order warning. -->
-  <xpath expr="//button[@name='action_post'][@string='Confirm']" position="attributes">
+       its twin with a question otherwise. Same pattern as the manufacturing order warning. The form has two action_post
+       buttons: the first is "Post" for journal entries, the second is "Confirm" for invoices (a view may not select by string). -->
+  <xpath expr="(//button[@name='action_post'])[2]" position="attributes">
     <attribute name="invisible">hide_post_button or move_type == 'entry' or display_inactive_currency_warning or x_zero_cost</attribute>
   </xpath>
-  <xpath expr="//button[@name='action_post'][@string='Confirm']" position="after">
+  <xpath expr="(//button[@name='action_post'])[2]" position="after">
     <button name="action_post" string="Confirm" class="oe_highlight" type="object" data-hotkey="q"
             context="{'validate_analytic': True, 'disable_abnormal_invoice_detection': False}"
             invisible="hide_post_button or move_type == 'entry' or display_inactive_currency_warning or not x_zero_cost"
