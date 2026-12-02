@@ -1,0 +1,21 @@
+<data>
+  <!-- Customer invoice: Confirm asks first when a stocked product on it has a cost of 0 (SMB, 2 Dec 2026).
+       x_zero_cost is computed (compute_invoice_zero_cost.py). The normal Confirm shows when every product has a cost,
+       its twin with a question otherwise. Same pattern as the manufacturing order warning. -->
+  <xpath expr="//button[@name='action_post'][@string='Confirm']" position="attributes">
+    <attribute name="invisible">hide_post_button or move_type == 'entry' or display_inactive_currency_warning or x_zero_cost</attribute>
+  </xpath>
+  <xpath expr="//button[@name='action_post'][@string='Confirm']" position="after">
+    <button name="action_post" string="Confirm" class="oe_highlight" type="object" data-hotkey="q"
+            context="{'validate_analytic': True, 'disable_abnormal_invoice_detection': False}"
+            invisible="hide_post_button or move_type == 'entry' or display_inactive_currency_warning or not x_zero_cost"
+            confirm="Some products on this invoice have a cost of 0 (listed in red), so no cost of goods sold would be recorded for them. Finish their manufacturing order or set their cost first. Confirm the invoice anyway?"/>
+  </xpath>
+  <xpath expr="//sheet" position="before">
+    <div class="alert alert-danger mb-0" role="alert" invisible="not x_zero_cost">
+      <strong>Cost is 0 for:</strong>
+      <field name="x_zero_cost" nolabel="1" readonly="1" style="white-space:pre-line"/>
+      <div>Confirming now records no cost of goods sold for these. Finish their manufacturing order (or set their cost) first.</div>
+    </div>
+  </xpath>
+</data>
