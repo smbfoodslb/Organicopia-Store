@@ -28,6 +28,8 @@
   function pickDay() { var el = document.getElementById('day'); return (el && el.value) || (S.run && S.run.x_date) || today(); }
   /* ticked by default when the delivery's date in Odoo is the day chosen at the top, or earlier (late) - owner, 29 Nov 2026 */
   function autoTick(day) { S.stops.forEach(function (s) { if (!s.pick) { s.on = s.dflt && !!s.sched && s.sched <= day; } }); }
+  /* 2 Dec 2026 (owner): amounts are shown with a thousands comma, $1,140.27 */
+  function money(n) { return Number(n || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function dur(min) { return min >= 60 ? Math.floor(min / 60) + ' h ' + ('0' + (min % 60)).slice(-2) + ' min' : min + ' min'; }
@@ -265,16 +267,16 @@
 
   function payTag(s) {
     if (s.collect === 'account') { return '<span class="tag">On account</span>'; }
-    if (s.collect === 'whish') { return (s.invoiced && s.due < 0.005) ? '<span class="tag ok">Paid</span>' : '<span class="tag warn">Whish $' + (s.custom > 0.005 ? s.custom : s.due).toFixed(2) + '</span>'; }
-    if (s.custom > 0.005) { return '<span class="tag bad">Collect $' + s.custom.toFixed(2) + ' (other amount)</span>'; }
+    if (s.collect === 'whish') { return (s.invoiced && s.due < 0.005) ? '<span class="tag ok">Paid</span>' : '<span class="tag warn">Whish $' + money(s.custom > 0.005 ? s.custom : s.due) + '</span>'; }
+    if (s.custom > 0.005) { return '<span class="tag bad">Collect $' + money(s.custom) + ' (other amount)</span>'; }
     if (s.invoiced && s.due < 0.005) { return '<span class="tag ok">Paid</span>'; }
-    return '<span class="tag bad">Collect $' + s.due.toFixed(2) + '</span>';
+    return '<span class="tag bad">Collect $' + money(s.due) + '</span>';
   }
   // another amount to collect than the invoice (0 or empty = back to the invoice amount) - owner, 24 Nov 2026
   function setAmount(s, value) {
     var v = Math.round((parseFloat(value) || 0) * 100) / 100; if (v < 0) { v = 0; }
     S.msg = ''; S.err = '';
-    rpc('sale.order', 'write', [[s.sale], { x_collect_amount: v }]).then(function () { s.custom = v; S.amt = null; S.saved = null; S.msg = s.order + (v ? ': the driver collects $' + v.toFixed(2) + '.' : ': the driver collects the invoice amount.'); render(); })
+    rpc('sale.order', 'write', [[s.sale], { x_collect_amount: v }]).then(function () { s.custom = v; S.amt = null; S.saved = null; S.msg = s.order + (v ? ': the driver collects $' + money(v) + '.' : ': the driver collects the invoice amount.'); render(); })
       .catch(function (e) { S.err = 'Not changed: ' + e.message; render(); });
   }
   function setCollect(s, mode) {
@@ -457,7 +459,7 @@
     boxes.forEach(function (m) {
       if (m.length > 1) {
         var tot = 0; m.forEach(function (x) { if (x.collect === 'collect') { tot += x.custom > 0.005 ? x.custom : (x.invoiced && x.due < 0.005 ? 0 : x.due); } });
-        h += '<div class="grp"><div class="grphead">One stop · ' + esc(names(m[0])) + ' · ' + m.length + ' orders' + (tot > 0.005 ? ' · <span class="tag bad">Collect $' + tot.toFixed(2) + ' in total</span>' : '') + '</div>';
+        h += '<div class="grp"><div class="grphead">One stop · ' + esc(names(m[0])) + ' · ' + m.length + ' orders' + (tot > 0.005 ? ' · <span class="tag bad">Collect $' + money(tot) + ' in total</span>' : '') + '</div>';
       }
       m.forEach(function (s) {
       if (s.pick) {
@@ -470,7 +472,7 @@
           (/^https?:\/\//.test(s.link) ? '<a class="leg" target="_blank" rel="noopener" href="' + esc(s.link) + '">Open customer\'s map link</a>' : '') + '</div></div></div>';
         return;
       }
-      h += '<div class="stop' + (s.on ? '' : ' off') + '"><div class="top"><input type="checkbox" data-a="tick" data-id="' + s.id + '"' + (s.on ? ' checked' : '') + '><div class="grow"><b>' + esc(s.name) + '</b> · ' + esc(s.order) + ' · $' + s.total.toFixed(2) +
+      h += '<div class="stop' + (s.on ? '' : ' off') + '"><div class="top"><input type="checkbox" data-a="tick" data-id="' + s.id + '"' + (s.on ? ' checked' : '') + '><div class="grow"><b>' + esc(s.name) + '</b> · ' + esc(s.order) + ' · $' + money(s.total) +
         '<div class="addr">' + esc(s.addr || 'No address') + (s.phone ? ' · ' + esc(s.phone) : '') + '</div>' +
         '<span class="tag ' + (s.ready ? 'ok">Ready' : 'warn">Not ready') + '</span>' + (s.sched ? '<span class="tag' + (s.sched < pickDay() ? ' bad">Late · was due ' : s.sched === pickDay() ? ' ok">Due ' : ' bad">Due ' /* 2 Dec 2026 (owner): a date that is not the run's day is red, only the run's own day is green */) + esc(nice(s.sched)) + '</span>' : '') + (s.more && s.more.length ? '<span class="tag">' + (s.more.length + 1) + ' warehouses, one delivery</span>' : '') + '<span class="tag ' + (s.invoiced ? 'ok">Invoiced' : 'warn">Not invoiced') + '</span><span class="tag">' + esc(s.company) + '</span>' + payTag(s) +
         (s.other ? '<span class="tag warn">In ' + esc(s.other) + '</span>' : '') +
