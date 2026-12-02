@@ -38,6 +38,7 @@
         .q{font-weight:800;font-size:20px;min-width:44px;text-align:right;flex:none}.n{min-width:0;font-weight:600}
         .ref{color:#5d6f6a;font-size:12px;font-weight:400;margin-right:5px}
         .mk .q{color:#a35b00}.late .mk .q{color:#9b1c1c}.gt .q{color:#3d4b66}.ok .q{color:#1d6b3f;font-size:16px}.ok .n{font-weight:400;color:#34443f}
+        details.fold&gt;summary{justify-content:space-between;align-items:center;padding:10px 12px;background:#f4f8f6;color:#1d6b3f}details.fold[open]&gt;summary .tw{display:none}.tw{font-size:11px;text-transform:none;letter-spacing:0;font-weight:600;text-decoration:underline}
         .of{font-size:12px;color:#5d6f6a;font-weight:400}
         .ol{margin:0;padding:0 12px 10px 66px;list-style:none;font-size:13px;color:#34443f}.ol li{margin:2px 0}
         .pnote{display:block;margin-top:3px;font-size:13px;background:#fff8e1;border:1px solid #f0dc9c;border-radius:6px;padding:3px 7px;color:#6b4a00;white-space:pre-wrap}
@@ -107,7 +108,7 @@
                   <div class="dn" t-out="d['name']"/>
                   <div class="dc"><t t-if="not d['mv']">Nothing due</t><t t-else=""><t t-set="nr" t-value="len([k for k in d['picks'] if k['ready']])"/><t t-out="len(d['picks'])"/> order<t t-if="len(d['picks']) != 1">s</t>, <t t-out="'all ready' if nr == len(d['picks']) else ('%s ready' % nr)"/><t t-if="d['mk']"> · <b><t t-out="len(d['mk'])"/> to make</b></t><t t-if="d['gt']"> · <b><t t-out="len(d['gt'])"/> to get</b></t></t></div>
                 </div>
-                <t t-foreach="[('mk', 'To make'), ('gt', 'To get (bought in)'), ('ok', 'Ready')]" t-as="s">
+                <t t-foreach="[('mk', 'To make'), ('gt', 'To get (bought in)')]" t-as="s">
                   <t t-if="d[s[0]]">
                     <div class="sec" t-out="s[1]"/>
                     <details t-foreach="d[s[0]]" t-as="r" t-att-class="s[0]">
@@ -116,6 +117,15 @@
                     </details>
                   </t>
                 </t>
+                <!-- the ready products are folded away under one line, so what is short and the orders stay in view -->
+                <details t-if="d['ok']" class="fold">
+                  <summary class="sec"><span>Ready · <t t-out="len(d['ok'])"/> product<t t-if="len(d['ok']) != 1">s</t></span><span class="tw">show</span></summary>
+                  <t t-set="s" t-value="('ok', 'Ready')"/>
+                  <details t-foreach="d[s[0]]" t-as="r" t-att-class="s[0]">
+                      <summary><span class="q" t-out="('%g' % round(r['s'] if r['s'] &gt; 0 else r['q'], 2))"/><span class="n"><span class="ref" t-if="r['p'].default_code" t-out="r['p'].default_code"/><t t-out="pname[r['p'].id]"/><span t-if="r['s'] &gt; 0 and r['s'] &lt; r['q'] - 0.001" class="of"> · of <t t-out="('%g' % round(r['q'], 2))"/> ordered</span><span t-if="r['s'] &gt; 0 and (made[(r['p'].id, 1)] + made[(r['p'].id, 3)]) &gt; 0" class="of"> · <t t-out="('%g' % round(made[(r['p'].id, 1)] + made[(r['p'].id, 3)], 2))"/> being made</span><span t-foreach="[m for m in r['mv'] if lnote.get(m.sale_line_id.id)]" t-as="m" class="pnote"><t t-out="m.picking_id.sale_id.name"/>: <t t-out="lnote.get(m.sale_line_id.id)"/></span></span></summary>
+                      <ul class="ol"><li t-foreach="r['mv']" t-as="m"><b t-out="('%g' % round(m.product_uom_qty, 2))"/> · <t t-out="m.picking_id.partner_id.display_name"/> · <t t-out="m.picking_id.sale_id.name"/><t t-if="d['b'] in (-1, 6)"> · <t t-out="mday[m.id].strftime('%a %d %b')"/></t><t t-if="sh[m.id] &gt; 0"> · <b>short <t t-out="('%g' % round(sh[m.id], 2))"/></b></t></li></ul>
+                    </details>
+                </details>
                 <t t-if="d['picks']">
                   <div class="sec">Orders</div>
                   <div class="ord" t-foreach="d['picks']" t-as="k"><span t-attf-class="dot #{'r' if k['ready'] else ''}"/><span><span class="on2" t-out="k['k'].sale_id.name"/> · <t t-out="k['k'].partner_id.display_name"/><t t-if="d['b'] in (-1, 6)"> · <t t-out="((k['k'].scheduled_date or now) + datetime.timedelta(hours=tzh)).strftime('%a %d %b')"/></t></span><span class="how"><t t-out="'ready' if k['ready'] else 'not ready'"/><t t-if="k['k'].sale_id.x_delivered_by"> · <t t-out="HOW.get(k['k'].sale_id.x_delivered_by, k['k'].sale_id.x_delivered_by)"/></t></span></div>
@@ -154,7 +164,7 @@
           document.addEventListener('click',function(e){var c=e.target.closest?e.target.closest('.chip[data-v]'):null;if(c){show(c.getAttribute('data-v'));}});
           if(location.hash==='#bake'){show('bake');}
           /* orders keep coming in: reload every 2 minutes while the page is on screen and nothing is opened */
-          setInterval(function(){if(document.visibilityState==='visible'&amp;&amp;!document.querySelector('details[open]')){location.reload();}},120000);
+          setInterval(function(){if(document.visibilityState==='visible'&amp;&amp;!document.querySelector('details:not(.fold)[open]')){location.reload();}},120000);
         })();
       </script>
     </body>
