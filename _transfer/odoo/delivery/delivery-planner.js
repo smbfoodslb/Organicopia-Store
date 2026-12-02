@@ -418,7 +418,7 @@
   function render() {
     var side = document.getElementById('side'); if (!side) { return; }
     var keep = { who: (document.getElementById('who') || {}).value, veh: (document.getElementById('veh') || {}).value, day: (document.getElementById('day') || {}).value };
-    var who = keep.who || (S.run && S.run.x_who) || '7', veh = keep.veh || (S.run && S.run.x_vehicle) || 'serge', day = keep.day || (S.run && S.run.x_date) || today();
+    var who = keep.who || (S.run && S.run.x_who) || '7', veh = keep.veh || (S.run && S.run.x_vehicle) || 'melissa' /* 2 Dec 2026 (owner): a new run starts with Serge driving Melissa's car */, day = keep.day || (S.run && S.run.x_date) || today();
     var opt = function (v, t, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + t + '</option>'; };
     var h = '<h1>Delivery planner</h1><p class="sub">Open deliveries, shop to stops and back. Pickup orders are left out. FlyPost orders become one drop-off at their office; orders marked FlyPost - Pick Up, or already handed to FlyPost, are left out.</p>';
     if (S.run) { h += '<div class="box">Editing <b>' + esc(S.run.x_name) + '</b> (' + (S.run.x_state === 'sent' ? 'already sent to the driver' : 'draft') + '). <a href="/delivery-planner">Start a new run</a></div>'; }
