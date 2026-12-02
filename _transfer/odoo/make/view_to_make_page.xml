@@ -139,6 +139,8 @@
             <button type="button" class="chip" data-f="need">Still needed</button>
             <button type="button" class="chip" data-f="make">Made by us</button>
             <button type="button" class="chip" data-f="buy">Bought in</button>
+            <!-- 2 Dec 2026 (owner): the same deliveries as one card per day, and the bake list (view_day_board_page.xml) -->
+            <a class="chip" href="/to-make/board" style="text-decoration:none">By day</a>
             <button type="button" class="mkbtn" id="mkall" style="margin-left:auto" hidden="hidden">Create all MOs</button>
           </div>
           <div class="tbl">
