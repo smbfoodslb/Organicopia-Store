@@ -1,0 +1,7 @@
+<data>
+  <!-- Sales lists: column "Scheduled delivery" (x_delivery_on, compute_order_delivery_on.py) beside Odoo's Delivery Date,
+       which does not follow a replanned delivery (SMB, 2 Dec 2026). One copy of this view per list it inherits. -->
+  <xpath expr="//field[@name='commitment_date']" position="after">
+    <field name="x_delivery_on" optional="show" widget="datetime"/>
+  </xpath>
+</data>
