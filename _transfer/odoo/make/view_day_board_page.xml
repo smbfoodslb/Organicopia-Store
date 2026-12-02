@@ -105,7 +105,7 @@
               <div t-if="d['mv'] or 0 &lt;= d['b'] &lt;= 5" t-attf-class="day #{'late' if d['b'] == -1 else 'today' if d['b'] == 0 else ''}">
                 <div class="dh">
                   <div class="dn" t-out="d['name']"/>
-                  <div class="dc"><t t-if="not d['mv']">Nothing due</t><t t-else=""><t t-out="len(d['picks'])"/> order<t t-if="len(d['picks']) != 1">s</t> · <t t-if="d['mk'] or d['gt']"><b><t t-out="len(d['mk']) + len(d['gt'])"/> short</b> · </t><t t-out="len(d['ok'])"/> ready</t></div>
+                  <div class="dc"><t t-if="not d['mv']">Nothing due</t><t t-else=""><t t-set="nr" t-value="len([k for k in d['picks'] if k['ready']])"/><t t-out="len(d['picks'])"/> order<t t-if="len(d['picks']) != 1">s</t>, <t t-out="'all ready' if nr == len(d['picks']) else ('%s ready' % nr)"/><t t-if="d['mk']"> · <b><t t-out="len(d['mk'])"/> to make</b></t><t t-if="d['gt']"> · <b><t t-out="len(d['gt'])"/> to get</b></t></t></div>
                 </div>
                 <t t-foreach="[('mk', 'To make'), ('gt', 'To get (bought in)'), ('ok', 'Ready')]" t-as="s">
                   <t t-if="d[s[0]]">
