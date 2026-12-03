@@ -43,7 +43,7 @@
         .total .tl{font-weight:600}.total .tv{font-size:32px;font-weight:700;margin:4px 0}.total .ts{font-size:15px;opacity:.9}
         .ho{background:#fff;border:1px solid #d5e0dd;border-radius:9px;padding:12px;margin-top:10px}
         .ho .hq{font-weight:700;color:#123d36;margin-bottom:8px}.ho .hs{font-weight:600;margin-bottom:8px;color:#1d6b3f}.ho .hn{font-size:15px;color:#4d615c;margin-top:4px}
-        .ho .b{display:block;width:100%;margin:0 0 8px}.ho .b.on{background:#123d36;color:#fff}
+        .ho .b{display:block;width:100%;margin:0 0 8px}.ho .b.on{background:#123d36;color:#fff}.ho.tr{margin:0 0 12px}.ho.tr .hs{margin:0}.ho.tr .b{margin:0}#trb{margin-top:10px}
         .ask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(18,61,54,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
         .ask[hidden]{display:none}
         .askb{background:#fff;border-radius:12px;padding:18px 16px;max-width:420px;width:100%;text-align:center}
@@ -72,6 +72,12 @@
           <div t-elif="lines and run.x_reported == 'all'" class="info">Every stop is reported. The manager will confirm the deliveries.</div>
           <div t-elif="lines" class="info">At each stop, tap Delivered or Not delivered. Where money is collected, check the amount first and change it if the customer paid a different amount. If the customer pays by Whish instead of cash, or cash instead of Whish, tap the blue line under the amount. The manager confirms afterwards.</div>
           <a t-if="run.x_route_url" class="go" t-att-href="run.x_route_url" target="_blank" rel="noopener">Open the whole route in Google Maps</a>
+          <!-- 3 Dec 2026 (owner): the driver taps when he leaves the shop and when he is back, so the time out is known -->
+          <div class="ho tr" id="trl">
+            <div t-if="run.x_left_at" class="hs">Left the shop at <span class="lt" t-att-data-utc="run.x_left_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.</div>
+            <button t-else="" type="button" class="b" data-trip="left">I am leaving the shop</button>
+            <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
+          </div>
           <t t-foreach="json.loads(run.x_stops_json or '[]')" t-as="st">
             <div t-if="run.x_start == 'first' and st['n'] == 2" class="note">Before this stop: go to the shop and load the remaining orders.</div>
             <div class="stop" t-attf-id="s#{st['n']}">
@@ -163,6 +169,11 @@
             <div class="hn">Cash you keep counts on your statement until you hand it over.</div>
             <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
           </div>
+          <div class="ho tr" id="trb">
+            <div t-if="run.x_back_at" class="hs"><t t-if="run.x_end in ('last', 'other')">Run finished at </t><t t-else="">Back at the shop at </t><span class="lt" t-att-data-utc="run.x_back_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.<t t-if="run.x_out_label"> Out for <t t-out="run.x_out_label"/>.</t></div>
+            <button t-else="" type="button" class="b" data-trip="back"><t t-if="run.x_end in ('last', 'other')">I have finished the run</t><t t-else="">I am back at the shop</t></button>
+            <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
+          </div>
         </t>
       </div>
       <div class="ask" id="ask" hidden="hidden">
@@ -220,8 +231,22 @@
               .then(function (j) { if (!j || !j.id) { throw new Error('no id'); } location.hash = 's' + box.getAttribute('data-stop'); location.reload(); })
               .catch(function () { btn.disabled = false; box.querySelector('.err').hidden = false; });
           }
+          /* leaving / back (owner, 3 Dec 2026): the first tap arms the button, the second sends, so a tap by mistake records nothing */
+          Array.prototype.forEach.call(document.querySelectorAll('.lt'), function (s) { try { s.textContent = new Date(s.getAttribute('data-utc')).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { } });
           document.addEventListener('click', function (e) {
-            var hb = e.target.closest ? e.target.closest('.ho .b') : null; if (!hb) { return; }
+            var tb = e.target.closest ? e.target.closest('.tr .b') : null; if (!tb) { return; }
+            var box = tb.closest('.tr'), fd = new FormData();
+            if (!tb.getAttribute('data-armed')) { tb.setAttribute('data-armed', '1'); tb.setAttribute('data-text', tb.textContent); tb.textContent = 'Tap again to confirm: ' + tb.textContent; tb.classList.add('on');
+              setTimeout(function () { if (!tb.disabled) { tb.removeAttribute('data-armed'); tb.textContent = tb.getAttribute('data-text'); tb.classList.remove('on'); } }, 6000); return; }
+            fd.append('csrf_token', C); fd.append('x_name', tb.getAttribute('data-trip')); fd.append('x_token', T); fd.append('x_stop', '0');
+            tb.disabled = true; box.querySelector('.err').hidden = true;
+            fetch('/website/form/x_delivery_report', { method: 'POST', body: fd })
+              .then(function (r) { return r.json(); })
+              .then(function (j) { if (!j || !j.id) { throw new Error('no id'); } location.hash = box.id; location.reload(); })
+              .catch(function () { tb.disabled = false; box.querySelector('.err').hidden = false; });
+          });
+          document.addEventListener('click', function (e) {
+            var hb = e.target.closest ? e.target.closest('.ho:not(.tr) .b') : null; if (!hb) { return; }
             var box = hb.closest('.ho'), fd = new FormData();
             fd.append('csrf_token', C); fd.append('x_name', 'cash'); fd.append('x_token', T); fd.append('x_stop', '0'); fd.append('x_handover', hb.getAttribute('data-h'));
             hb.disabled = true; box.querySelector('.err').hidden = true;

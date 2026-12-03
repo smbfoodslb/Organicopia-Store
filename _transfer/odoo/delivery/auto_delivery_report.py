@@ -39,6 +39,25 @@ for rep in records.sudo():
         else:
             rep.write({'x_name': 'refused return', 'x_photo1': False, 'x_photo2': False, 'x_photo3': False})
         continue
+    # "I am leaving the shop" / "I am back at the shop" on the stop list (owner, 3 Dec 2026): the time of the tap is kept
+    # on the run, once each (a second tap changes nothing), with the time out when both are known. The owner can correct
+    # the two times on the run form. Accepted for 7 days after the run's date. Nothing else is touched.
+    if (rep.x_name or '') in ('left', 'back'):
+        kind = rep.x_name
+        if run and run.x_date and (today - run.x_date).days <= 7:
+            now = datetime.datetime.now()
+            if kind == 'left' and not run.x_left_at:
+                run.write({'x_left_at': now})
+            elif kind == 'back' and not run.x_back_at:
+                vals = {'x_back_at': now}
+                if run.x_left_at and now > run.x_left_at:
+                    mins = int((now - run.x_left_at).total_seconds() // 60)
+                    vals['x_out_label'] = ('%d h %02d min' % (mins // 60, mins % 60)) if mins >= 60 else ('%d min' % mins)
+                run.write(vals)
+            rep.write({'x_name': 'applied: %s %s' % (run.x_name, kind), 'x_token': False})
+        else:
+            rep.write({'x_name': 'refused %s' % kind})
+        continue
     # Where the collected cash is now (driver, bottom of the stop list): "keep" = he kept it, "5" = handed to Melissa,
     # "owner" = handed to Mustafa. Only recorded here: the payments stay on the driver's statement until Melissa accepts
     # with her PIN on the run form (action_run_cash_accept.py) or the owner confirms the entries. Can be changed until
