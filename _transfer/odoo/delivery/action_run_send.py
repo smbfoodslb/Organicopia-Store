@@ -4,7 +4,9 @@
 # Template 22 is the short message (date, stops, km, time). Its button opens the run's stop-list page, where every stop
 # is on its own line with the amount to collect. Template 23, which carried the whole collection list on one line
 # (a WhatsApp variable cannot hold line breaks), is no longer used (owner, 24 Nov 2026).
-TEMPLATES = (22,)
+# 3 Dec 2026 (owner): template __NEW__ "Delivery run (numbered)" opens with "RUN 154 for Thu 03 Dec is ready"; it is used as
+# soon as Meta has approved it, template 22 ("Delivery run for RUN 154, Thu 03 Dec is ready") until then.
+TEMPLATES = (__NEW__, 22)
 # Who else gets the message, by driver (owner, 25 Nov 2026). The driver of the run gets it through the template's own
 # phone field; the numbers below get a copy. Serge drives -> Melissa and Mustafa; Melissa drives -> Mustafa;
 # Mustafa drives -> nobody else. A number is never sent twice.

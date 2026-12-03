@@ -29,6 +29,9 @@ for run in records.sudo():
         'x_date': day,
         'x_who': who,
         'x_date_label': 'RUN %d, %s' % (run.id, day.strftime('%a %d %b')),
+        # template "Delivery run (numbered)": "RUN {{1}} for {{2}} is ready: ..." (owner, 3 Dec 2026: just "RUN 154")
+        'x_run_no': str(run.id),
+        'x_day_label': day.strftime('%a %d %b'),
         'x_stops_label': str(run.x_stops or 0),
         'x_km_label': '%.1f' % (run.x_km or 0.0),
         'x_duration': duration,
