@@ -254,7 +254,7 @@
             r.value = ''; r.hidden = !needReason; y.disabled = !!needReason;
             pending = function () { go(r.value.trim()); }; ask.hidden = false; if (needReason) { r.focus(); }
           }
-          document.getElementById('askr').addEventListener('input', function () { document.getElementById('asky').disabled = this.value.trim().length < 3; });
+          document.getElementById('askr').addEventListener('input', function () { document.getElementById('asky').disabled = this.value.trim().length &lt; 3; });
           function askBegin() { askTrip('Begin the run?', 'The time you leave the shop is recorded.', 'Yes, begin the run', false, false, function () { sendTrip('left', ''); }); }
           document.addEventListener('click', function (e) {
             var tb = e.target.closest ? e.target.closest('.tr .b') : null; if (!tb) { return; }
