@@ -55,7 +55,7 @@
     var form = real.form; if (form) { form.addEventListener("submit", store, true); }
     document.addEventListener("click", function (e) { var b = e.target.closest ? e.target.closest("button,a.btn,input[type=submit]") : null; if (b) { store(); } }, true);
     /* a script of the page may fill or empty the real field later (e.g. the back-in-stock form puts the signed-in customer's number in) */
-    setInterval(function () { if (real.value !== last) { load(); } }, 400); }
+    setInterval(function () { if (real.value !== last) { load(); } if (real.required) { vis.required = true; } }, 400); }  /* Odoo's address form marks its required fields after load */
   function run() { ["ncPhone", "whPhone", "ntPhone", "o_phone"].forEach(function (id) { enhance(document.getElementById(id)); }); }
   window.smbPhoneCc = run;
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", run); } else { run(); }
