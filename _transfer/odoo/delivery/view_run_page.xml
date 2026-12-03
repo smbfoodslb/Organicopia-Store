@@ -192,7 +192,8 @@
           /* cash or Whish, switched on one order of a stop (27 Nov 2026) */
           /* 3 Dec 2026 (owner, after a driver switched an order to Whish by mistake): the switch asks first, either way */
           document.addEventListener('click', function (ev) { var b = ev.target.closest ? ev.target.closest('.sw') : null; if (!b) { return; }
-            var d = b.parentNode, cashNow = d.getAttribute('data-m') === 'cash', st = b.closest('.stop'), who = st &amp;&amp; st.querySelector('.t') ? st.querySelector('.t').textContent.trim() : '';
+            var d = b.parentNode, cashNow = d.getAttribute('data-m') === 'cash', st = b.closest('.stop'), who = st &amp;&amp; st.querySelector('.t') ? st.querySelector('.t').textContent.trim() : '', ord = (d.querySelector('.lw').textContent.match(/ for (\S+):/) || [])[1];
+            if (ord) { who = who ? who + ', order ' + ord : 'Order ' + ord; }
             askTrip(cashNow ? 'Customer pays by Whish?' : 'Customer paid cash?',
               (who ? who + '. ' : '') + (cashNow ? 'No cash is collected for this order. Choose this only if the customer sends the money by Whish.' : 'You then enter the cash received for this order.'),
               cashNow ? 'Yes, by Whish' : 'Yes, paid cash', cashNow, false, function () {
