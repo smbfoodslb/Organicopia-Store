@@ -34,7 +34,7 @@
     vis.setAttribute("placeholder", "Phone number");
     if (real.required || real.hasAttribute("required")) { vis.required = true; real.required = false; real.removeAttribute("required"); }
     if (real.classList.contains("form-control")) { sel.className = "form-select"; }
-    C.forEach(function (c) { var o = document.createElement("option"); o.value = c.iso; o.textContent = c.name + " (+" + c.code + ")"; o.setAttribute("data-code", c.code); sel.appendChild(o); });
+    C.forEach(function (c) { var o = document.createElement("option"); o.value = c.iso; o.textContent = c.name; o.setAttribute("data-code", c.code); sel.appendChild(o); });
     real.parentNode.insertBefore(wrap, real); wrap.appendChild(sel); wrap.appendChild(pre); wrap.appendChild(vis); wrap.appendChild(real);
     try { real.type = "hidden"; } catch (e) { real.style.display = "none"; }
     var lab = real.id ? document.querySelector('label[for="' + real.id + '"]') : null; if (lab) { lab.setAttribute("for", vis.id); }
