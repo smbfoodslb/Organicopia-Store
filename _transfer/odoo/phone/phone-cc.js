@@ -19,7 +19,7 @@
   function css() {
     if (document.getElementById("smbcc-css")) { return; }
     var s = document.createElement("style"); s.id = "smbcc-css";
-    s.textContent = ".smbcc{display:flex;gap:6px;align-items:stretch;width:100%}.smbcc>select{flex:0 0 auto;width:auto;max-width:58%;min-width:0;font:inherit;padding:0 6px;border:1px solid #cfd6d3;border-radius:8px;background:#fff;color:inherit}.smbcc>input{flex:1 1 auto;min-width:0}.smbcc>select.form-select,.smbcc>select.form-control{border-radius:.375rem}";
+    s.textContent = ".smbcc{display:flex;gap:6px;align-items:stretch;width:100%}.smbcc>.smbcc-c{flex:0 0 auto;max-width:58%;min-width:0;display:flex}.smbcc-c>select{flex:1 1 auto;width:auto;max-width:100%;min-width:0;font:inherit;padding:0 6px;border:1px solid #cfd6d3;border-radius:8px;background:#fff;color:inherit}.smbcc>input{flex:1 1 auto;min-width:0}.smbcc-c>select.form-select,.smbcc-c>select.form-control{border-radius:.375rem}";
     document.head.appendChild(s); }
   function enhance(real) {
     if (!real || real.getAttribute("data-smbcc")) { return; }
@@ -35,7 +35,11 @@
     if (real.required || real.hasAttribute("required")) { vis.required = true; real.required = false; real.removeAttribute("required"); }
     if (real.classList.contains("form-control")) { sel.className = "form-select"; }
     C.forEach(function (c) { var o = document.createElement("option"); o.value = c.iso; o.textContent = c.name + " +" + c.code; o.setAttribute("data-full", o.textContent); o.setAttribute("data-name", c.name); o.setAttribute("data-code", c.code); sel.appendChild(o); });
-    real.parentNode.insertBefore(wrap, real); wrap.appendChild(sel); wrap.appendChild(vis); wrap.appendChild(real);
+    /* 3 Dec 2026, checkout freeze: the list sits in a <div> of its own. The checkout address page has a script that marks each
+       field's label "*" or "(optional)", finding the label through the field's nearest <div>; with the list in the phone field's
+       own <div> the list (never required) and the number box (required) rewrote the one label against each other without end. */
+    var box = document.createElement("div"); box.className = "smbcc-c"; box.appendChild(sel);
+    real.parentNode.insertBefore(wrap, real); wrap.appendChild(box); wrap.appendChild(vis); wrap.appendChild(real);
     try { real.type = "hidden"; } catch (e) { real.style.display = "none"; }
     var lab = real.id ? document.querySelector('label[for="' + real.id + '"]') : null; if (lab) { lab.setAttribute("for", vis.id); }
     var last = null, cv = null;
