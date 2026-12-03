@@ -170,8 +170,9 @@
             <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
           </div>
           <div class="ho tr" id="trb">
-            <div t-if="run.x_back_at" class="hs"><t t-if="run.x_end in ('last', 'other')">Run finished at </t><t t-else="">Back at the shop at </t><span class="lt" t-att-data-utc="run.x_back_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.<t t-if="run.x_out_label"> Out for <t t-out="run.x_out_label"/>.</t></div>
+            <div t-if="run.x_back_at" class="hs"><t t-if="run.x_end in ('last', 'other')">Run finished at </t><t t-else="">Back at the shop at </t><span class="lt" t-att-data-utc="run.x_back_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.<t t-if="run.x_out_label"> Out for <t t-out="run.x_out_label"/>.</t><t t-if="run.x_state == 'done'"> The run is marked completed.</t></div>
             <button t-else="" type="button" class="b" data-trip="back"><t t-if="run.x_end in ('last', 'other')">I have finished the run</t><t t-else="">I am back at the shop</t></button>
+            <div t-if="not run.x_back_at and run.x_state != 'done'" class="hn">This also marks the run completed.</div>
             <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
           </div>
         </t>

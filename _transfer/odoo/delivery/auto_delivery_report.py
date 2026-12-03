@@ -41,7 +41,13 @@ for rep in records.sudo():
         continue
     # "I am leaving the shop" / "I am back at the shop" on the stop list (owner, 3 Dec 2026): the time of the tap is kept
     # on the run, once each (a second tap changes nothing), with the time out when both are known. The owner can correct
-    # the two times on the run form. Accepted for 7 days after the run's date. Nothing else is touched.
+    # the two times on the run form. Accepted for 7 days after the run's date.
+    # "Back at the shop" also marks the run COMPLETED, as the "Run completed" button of the tablet does (owner, 3 Dec 2026),
+    # so nobody has to do it there: state done, km driven = the planned km (or the km already corrected on the form),
+    # completed by the driver of the run, and the vehicle-use entry of the staff ledger, in "review" for the owner as
+    # always (same rules as action_run_complete.py: to the owner of the car, none for the Kangoo). There is no PIN here:
+    # the link is the driver's own. A run already completed or cancelled only gets its time. A km correction after
+    # that is made by the owner on the vehicle entry.
     if (rep.x_name or '') in ('left', 'back'):
         kind = rep.x_name
         if run and run.x_date and (today - run.x_date).days <= 7:
@@ -53,7 +59,27 @@ for rep in records.sudo():
                 if run.x_left_at and now > run.x_left_at:
                     mins = int((now - run.x_left_at).total_seconds() // 60)
                     vals['x_out_label'] = ('%d h %02d min' % (mins // 60, mins % 60)) if mins >= 60 else ('%d min' % mins)
+                km = round(run.x_km_final or run.x_km or 0.0, 1)
+                done = False
+                if run.x_state not in ('done', 'cancel') and km > 0:
+                    who = run.x_who or '7'
+                    names = {'5': 'Melissa', '7': 'Serge', 'owner': 'Mustafa'}
+                    entry_who = who if who != 'owner' else {'melissa': '5', 'serge': '7'}.get(run.x_vehicle)
+                    vals.update({'x_state': 'done', 'x_km_final': km, 'x_done_date': today, 'x_done_by': who})
+                    has_entry = run.x_entry_id and run.x_entry_id.x_state != 'rejected'
+                    if entry_who and run.x_vehicle and not has_entry:
+                        extra = ['driven by Mustafa'] if who == 'owner' else []
+                        extra.append('completed by %s on the stop list, back at the shop' % names.get(who, ''))
+                        entry = env['x_staff_entry'].sudo().create({
+                            'x_type': 'vehicle', 'x_who': entry_who, 'x_vehicle': run.x_vehicle, 'x_km': km,
+                            'x_date': run.x_date or today,
+                            'x_desc': '%s, %s stops (%s)' % (run.x_name or 'Delivery run', run.x_stops or 0, ', '.join(extra)),
+                        })
+                        vals['x_entry_id'] = entry.id
+                    done = True
                 run.write(vals)
+                if done:
+                    run.message_post(body='Run completed by %s from the stop list ("back at the shop"), no PIN. Driven %.1f km.' % (names.get(who, ''), km))
             rep.write({'x_name': 'applied: %s %s' % (run.x_name, kind), 'x_token': False})
         else:
             rep.write({'x_name': 'refused %s' % kind})
