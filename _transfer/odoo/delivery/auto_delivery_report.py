@@ -39,7 +39,7 @@ for rep in records.sudo():
         else:
             rep.write({'x_name': 'refused return', 'x_photo1': False, 'x_photo2': False, 'x_photo3': False})
         continue
-    # "I am leaving the shop" / "I am back at the shop" on the stop list (owner, 3 Dec 2026): the time of the tap is kept
+    # "Begin run" / "I am back at the shop" on the stop list (owner, 3 Dec 2026): the time of the tap is kept
     # on the run, once each (a second tap changes nothing), with the time out when both are known. The owner can correct
     # the two times on the run form. Accepted for 7 days after the run's date.
     # "Back at the shop" also marks the run COMPLETED, as the "Run completed" button of the tablet does (owner, 3 Dec 2026),
@@ -56,6 +56,11 @@ for rep in records.sudo():
                 run.write({'x_left_at': now})
             elif kind == 'back' and not run.x_back_at:
                 vals = {'x_back_at': now}
+                # stops not reported yet: the page warned him and asked for a reason before letting him finish
+                open_stops = sorted(set(run.x_line_ids.filtered(lambda l: not l.x_report).mapped('x_stop')))
+                why = (rep.x_note or '').strip()[:200]
+                if open_stops:
+                    vals['x_back_note'] = 'Stop(s) %s not reported: %s' % (', '.join([str(n) for n in open_stops]), why or 'no reason written')
                 if run.x_left_at and now > run.x_left_at:
                     mins = int((now - run.x_left_at).total_seconds() // 60)
                     vals['x_out_label'] = ('%d h %02d min' % (mins // 60, mins % 60)) if mins >= 60 else ('%d min' % mins)
@@ -79,7 +84,7 @@ for rep in records.sudo():
                     done = True
                 run.write(vals)
                 if done:
-                    run.message_post(body='Run completed by %s from the stop list ("back at the shop"), no PIN. Driven %.1f km.' % (names.get(who, ''), km))
+                    run.message_post(body='Run completed by %s from the stop list ("back at the shop"), no PIN. Driven %.1f km.%s' % (names.get(who, ''), km, (' ' + vals['x_back_note'] + '.') if vals.get('x_back_note') else ''))
             rep.write({'x_name': 'applied: %s %s' % (run.x_name, kind), 'x_token': False})
         else:
             rep.write({'x_name': 'refused %s' % kind})

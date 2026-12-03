@@ -43,12 +43,12 @@
         .total .tl{font-weight:600}.total .tv{font-size:32px;font-weight:700;margin:4px 0}.total .ts{font-size:15px;opacity:.9}
         .ho{background:#fff;border:1px solid #d5e0dd;border-radius:9px;padding:12px;margin-top:10px}
         .ho .hq{font-weight:700;color:#123d36;margin-bottom:8px}.ho .hs{font-weight:600;margin-bottom:8px;color:#1d6b3f}.ho .hn{font-size:15px;color:#4d615c;margin-top:4px}
-        .ho .b{display:block;width:100%;margin:0 0 8px}.ho .b.on{background:#123d36;color:#fff}.ho.tr{margin:0 0 12px}.ho.tr .hs{margin:0}.ho.tr .b{margin:0}#trb{margin-top:10px}
+        .ho .b{display:block;width:100%;margin:0 0 8px}.ho .b.on{background:#123d36;color:#fff}.ho.tr{margin:0 0 12px}.ho.tr .hs{margin:0}.ho.tr .b{margin:0}.ho.tr .b[data-trip=left]{background:#123d36;color:#fff}#trb{margin-top:10px}
         .ask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(18,61,54,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
         .ask[hidden]{display:none}
         .askb{background:#fff;border-radius:12px;padding:18px 16px;max-width:420px;width:100%;text-align:center}
         .askq{font-size:19px;font-weight:700;color:#123d36;margin-bottom:6px}.askq.no{color:#9b1c1c}
-        .askd{color:#34443f;margin-bottom:14px}
+        .askd{color:#34443f;margin-bottom:14px}.askr{display:block;width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:2px solid #9b1c1c;border-radius:8px;margin:0 0 12px}.askb .b:disabled{opacity:.45}
         .askb .b{display:block;width:100%;margin:0 0 8px;padding:13px}
         .gone{background:#fff;border:1px solid #d5e0dd;border-radius:9px;padding:16px;margin-top:30px;text-align:center}
       </style>
@@ -74,8 +74,8 @@
           <a t-if="run.x_route_url" class="go" t-att-href="run.x_route_url" target="_blank" rel="noopener">Open the whole route in Google Maps</a>
           <!-- 3 Dec 2026 (owner): the driver taps when he leaves the shop and when he is back, so the time out is known -->
           <div class="ho tr" id="trl">
-            <div t-if="run.x_left_at" class="hs">Left the shop at <span class="lt" t-att-data-utc="run.x_left_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.</div>
-            <button t-else="" type="button" class="b" data-trip="left">I am leaving the shop</button>
+            <div t-if="run.x_left_at" class="hs">Run began at <span class="lt" t-att-data-utc="run.x_left_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.</div>
+            <button t-else="" type="button" class="b" data-trip="left">Begin run</button>
             <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
           </div>
           <t t-foreach="json.loads(run.x_stops_json or '[]')" t-as="st">
@@ -170,7 +170,7 @@
             <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
           </div>
           <div class="ho tr" id="trb">
-            <div t-if="run.x_back_at" class="hs"><t t-if="run.x_end in ('last', 'other')">Run finished at </t><t t-else="">Back at the shop at </t><span class="lt" t-att-data-utc="run.x_back_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.<t t-if="run.x_out_label"> Out for <t t-out="run.x_out_label"/>.</t><t t-if="run.x_state == 'done'"> The run is marked completed.</t></div>
+            <div t-if="run.x_back_at" class="hs"><t t-if="run.x_end in ('last', 'other')">Run finished at </t><t t-else="">Back at the shop at </t><span class="lt" t-att-data-utc="run.x_back_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.<t t-if="run.x_out_label"> Out for <t t-out="run.x_out_label"/>.</t><t t-if="run.x_state == 'done'"> The run is marked completed.</t><t t-if="run.x_back_note"> Reason given: <t t-out="run.x_back_note"/></t></div>
             <button t-else="" type="button" class="b" data-trip="back"><t t-if="run.x_end in ('last', 'other')">I have finished the run</t><t t-else="">I am back at the shop</t></button>
             <div t-if="not run.x_back_at and run.x_state != 'done'" class="hn">This also marks the run completed.</div>
             <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
@@ -181,6 +181,7 @@
         <div class="askb">
           <div class="askq" id="askq"/>
           <div class="askd" id="askd"/>
+          <input type="text" id="askr" class="askr" maxlength="200" placeholder="Reason" hidden="hidden"/>
           <button type="button" class="b on" id="asky"/>
           <button type="button" class="b" id="askn">Go back</button>
         </div>
@@ -232,19 +233,35 @@
               .then(function (j) { if (!j || !j.id) { throw new Error('no id'); } location.hash = 's' + box.getAttribute('data-stop'); location.reload(); })
               .catch(function () { btn.disabled = false; box.querySelector('.err').hidden = false; });
           }
-          /* leaving / back (owner, 3 Dec 2026): the first tap arms the button, the second sends, so a tap by mistake records nothing */
+          /* Begin run / back at the shop (owner, 3 Dec 2026). Both ask in the pop-up first. "Back" with stops not reported yet
+             warns, names them, and goes on only with a reason typed. A stop cannot be reported before the run has begun. */
           Array.prototype.forEach.call(document.querySelectorAll('.lt'), function (s) { try { s.textContent = new Date(s.getAttribute('data-utc')).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { } });
-          document.addEventListener('click', function (e) {
-            var tb = e.target.closest ? e.target.closest('.tr .b') : null; if (!tb) { return; }
-            var box = tb.closest('.tr'), fd = new FormData();
-            if (!tb.getAttribute('data-armed')) { tb.setAttribute('data-armed', '1'); tb.setAttribute('data-text', tb.textContent); tb.textContent = 'Tap again to confirm: ' + tb.textContent; tb.classList.add('on');
-              setTimeout(function () { if (!tb.disabled) { tb.removeAttribute('data-armed'); tb.textContent = tb.getAttribute('data-text'); tb.classList.remove('on'); } }, 6000); return; }
-            fd.append('csrf_token', C); fd.append('x_name', tb.getAttribute('data-trip')); fd.append('x_token', T); fd.append('x_stop', '0');
-            tb.disabled = true; box.querySelector('.err').hidden = true;
+          function begun() { return !!document.querySelector('#trl .hs') || !!document.querySelector('.rep .st'); }
+          function missing() { var m = []; Array.prototype.forEach.call(document.querySelectorAll('.rep'), function (b) { if (!b.querySelector('.st')) { m.push(b.getAttribute('data-stop')); } }); return m; }
+          function sendTrip(kind, note) {
+            var box = document.getElementById(kind === 'left' ? 'trl' : 'trb'), tb = box.querySelector('.b'), fd = new FormData();
+            fd.append('csrf_token', C); fd.append('x_name', kind); fd.append('x_token', T); fd.append('x_stop', '0'); fd.append('x_note', note || '');
+            if (tb) { tb.disabled = true; } box.querySelector('.err').hidden = true;
             fetch('/website/form/x_delivery_report', { method: 'POST', body: fd })
               .then(function (r) { return r.json(); })
               .then(function (j) { if (!j || !j.id) { throw new Error('no id'); } location.hash = box.id; location.reload(); })
-              .catch(function () { tb.disabled = false; box.querySelector('.err').hidden = false; });
+              .catch(function () { if (tb) { tb.disabled = false; } box.querySelector('.err').hidden = false; box.scrollIntoView(); });
+          }
+          function askTrip(title, text, yes, warn, needReason, go) {
+            var q = document.getElementById('askq'), y = document.getElementById('asky'), r = document.getElementById('askr');
+            q.textContent = title; q.className = 'askq ' + (warn ? 'no' : ''); document.getElementById('askd').textContent = text;
+            y.textContent = yes; y.className = 'b on ' + (warn ? 'no' : 'ok');
+            r.value = ''; r.hidden = !needReason; y.disabled = !!needReason;
+            pending = function () { go(r.value.trim()); }; ask.hidden = false; if (needReason) { r.focus(); }
+          }
+          document.getElementById('askr').addEventListener('input', function () { document.getElementById('asky').disabled = this.value.trim().length < 3; });
+          function askBegin() { askTrip('Begin the run?', 'The time you leave the shop is recorded.', 'Yes, begin the run', false, false, function () { sendTrip('left', ''); }); }
+          document.addEventListener('click', function (e) {
+            var tb = e.target.closest ? e.target.closest('.tr .b') : null; if (!tb) { return; }
+            if (tb.getAttribute('data-trip') === 'left') { askBegin(); return; }
+            var m = missing(), label = tb.textContent.trim();
+            if (m.length) { askTrip((m.length === 1 ? 'Stop ' + m[0] + ' is' : 'Stops ' + m.join(', ') + ' are') + ' not reported', 'You can go back and report ' + (m.length === 1 ? 'it' : 'them') + ', or write why and finish the run now.', 'Finish anyway', true, true, function (why) { sendTrip('back', why); }); }
+            else { askTrip(label + '?', 'The time is recorded and the run is marked completed.', 'Yes', false, false, function () { sendTrip('back', ''); }); }
           });
           document.addEventListener('click', function (e) {
             var hb = e.target.closest ? e.target.closest('.ho:not(.tr) .b') : null; if (!hb) { return; }
@@ -271,8 +288,8 @@
             y.textContent = pu ? (ok ? 'Yes, picked up' : 'Yes, not picked up') : (ok ? 'Yes, delivered' : 'Yes, not delivered'); y.className = 'b on ' + (ok ? 'ok' : 'no');
             pending = function () { send(box, status, note, btn); }; ask.hidden = false;
           }
-          document.getElementById('askn').addEventListener('click', function () { pending = null; ask.hidden = true; });
-          document.getElementById('asky').addEventListener('click', function () { var go = pending; pending = null; ask.hidden = true; if (go) { go(); } });
+          document.getElementById('askn').addEventListener('click', function () { pending = null; ask.hidden = true; document.getElementById('askr').hidden = true; document.getElementById('asky').disabled = false; });
+          document.getElementById('asky').addEventListener('click', function () { var go = pending; pending = null; ask.hidden = true; if (go) { go(); } document.getElementById('askr').hidden = true; this.disabled = false; });
           /* "Return?": photos are shrunk in the phone (longest side 1600 px, JPEG) before they are sent, at most three */
           function shrink(file) { return new Promise(function (res) { var img = new Image();
             img.onload = function () { var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
@@ -298,6 +315,7 @@
           document.addEventListener('click', function (e) {
             var btn = e.target.closest ? e.target.closest('.rep .b') : null; if (!btn) { return; }
             var box = btn.closest('.rep'), s = btn.getAttribute('data-s');
+            if (!begun()) { askTrip('Begin the run first', 'A stop can only be reported once the run has begun.', 'Begin the run now', true, false, function () { sendTrip('left', ''); }); return; }
             if (s === 'delivered') { confirmFirst(box, 'delivered', '', btn); }
             else if (s === 'failed') { box.querySelector('.why').hidden = false; box.querySelector('.why input').focus(); }
             else if (s === 'send') { confirmFirst(box, 'failed', box.querySelector('.why input').value.trim(), btn); }
