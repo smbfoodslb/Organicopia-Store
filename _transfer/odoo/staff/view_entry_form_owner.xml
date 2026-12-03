@@ -25,7 +25,8 @@
         <field name="x_invoice_total" invisible="x_type != 'cash' or not x_invoice_id"/>
         <field name="x_invoice_due" invisible="x_type != 'cash' or not x_invoice_id"/>
         <!-- invoice and order lists: only the chosen customer's documents; everything while no customer is chosen (27 Nov 2026) -->
-        <field name="x_sale_id" invisible="x_type != 'cash' or (not x_sale_id and x_state != 'review')" readonly="x_state != 'review'" domain="['|', '|', ('partner_id', '=', x_partner_id), ('partner_id.commercial_partner_id', '=', x_partner_id), ('id', '&gt;', x_partner_id and 2000000000 or 0)]"/>
+        <!-- 3 Dec 2026 (owner): the order is never chosen by hand; it follows the invoice (automations "Staff entry: order from the invoice") and is shown greyed -->
+        <field name="x_sale_id" invisible="x_type != 'cash' or not x_sale_id" readonly="1"/>
         <field name="x_run_id" invisible="not x_run_id" readonly="1"/>
         <field name="x_payment_id" invisible="x_type != 'cash' or (not x_payment_id and x_state != 'review')" readonly="x_state != 'review'" domain="[('payment_type', '=', 'inbound'), ('state', 'in', ('in_process', 'paid'))]" options="{'no_create': True}" placeholder="Only for a payment recorded beforehand"/>
       </group>
