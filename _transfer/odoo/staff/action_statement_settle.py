@@ -17,7 +17,7 @@ for st in records:
     problems = []
     review = E.search([('x_employee_id', '=', emp_id), ('x_state', '=', 'review')], order='x_date, id')
     if review:
-        problems.append('%d waiting for your review (Entries: confirm or reject):\n%s' % (len(review), '\n'.join(['   - %s, %s' % (r.x_name or '', money(r.x_input or r.x_amount)) for r in review[:6]]) + ('\n   ...' if len(review) > 6 else '')))
+        problems.append('%d waiting for your review (Entries: confirm or reject):\n%s' % (len(review), '\n'.join(['   - %s, %s' % (r.x_name or '', money(r.x_amount or r.x_input)) for r in review[:6]]) + ('\n   ...' if len(review) > 6 else '')))
     collect = E.search([('x_employee_id', '=', emp_id), ('x_state', '=', 'expected')], order='x_date, id').filtered(lambda r: not (r.x_run_id.x_date or r.x_date) or (r.x_run_id.x_date or r.x_date) <= today)
     if collect:
         problems.append('%d still to collect on a delivery run (the driver reports it, or it is marked not collected):\n%s' % (len(collect), '\n'.join(['   - %s, %s' % (r.x_name or '', money(r.x_expected or r.x_input)) for r in collect[:6]]) + ('\n   ...' if len(collect) > 6 else '')))
@@ -25,7 +25,7 @@ for st in records:
     if emp_id != 5:
         transit = transit.filtered(lambda r: r.x_employee_id.id == emp_id)
     if transit:
-        problems.append('%d handed to Melissa by the driver, not accepted by her yet (she accepts the run on the shop tablet with her PIN):\n%s' % (len(transit), '\n'.join(['   - %s, %s' % (r.x_name or '', money(r.x_input or r.x_amount)) for r in transit[:6]]) + ('\n   ...' if len(transit) > 6 else '')))
+        problems.append('%d handed to Melissa by the driver, not accepted by her yet (she accepts the run on the shop tablet with her PIN):\n%s' % (len(transit), '\n'.join(['   - %s, %s' % (r.x_name or '', money(r.x_amount or r.x_input)) for r in transit[:6]]) + ('\n   ...' if len(transit) > 6 else '')))
     if problems:
         raise UserError('%s cannot be settled yet. Open entries:\n\n%s\n\nSettle again once these are cleared.' % (emp.name, '\n\n'.join(problems)))
     com = L.search([('x_employee_id', '=', emp_id), ('x_settled', '=', False)])
