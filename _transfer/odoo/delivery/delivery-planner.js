@@ -69,7 +69,7 @@
       rpc('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['confirmed', 'assigned', 'waiting']], ['sale_id', '!=', false]]],
         { fields: ['name', 'state', 'sale_id', 'partner_id', 'company_id', 'scheduled_date'], order: 'id' }),
       rpc('res.partner', 'read', [[FLYPOST]], { fields: ['name', 'partner_latitude', 'partner_longitude'] }),
-      rpc('x_delivery_run', 'search_read', [[['x_state', 'in', ['draft', 'sent']]]], { fields: ['x_name', 'x_date', 'x_who', 'x_vehicle', 'x_stop_order', 'x_state', 'x_route_code', 'x_km', 'x_minutes', 'x_stops', 'x_note', 'x_end', 'x_end_lat', 'x_end_lng', 'x_start', 'x_start_lat', 'x_start_lng', 'write_date'], order: 'id desc' })
+      rpc('x_delivery_run', 'search_read', [[['x_state', 'in', ['draft', 'sent']]]], { fields: ['x_name', 'x_date', 'x_who', 'x_vehicle', 'x_stop_order', 'x_state', 'x_route_code', 'x_km', 'x_minutes', 'x_stops', 'x_note', 'x_end', 'x_end_lat', 'x_end_lng', 'x_start', 'x_start_lat', 'x_start_lng'], order: 'id desc' })
     ]).then(function (r) {
       S.key = (r[0] && r[0].infos && r[0].infos.key) || '';
       S.runs = r[4];
@@ -423,12 +423,11 @@
     var who = keep.who || (S.run && S.run.x_who) || '7', veh = keep.veh || (S.run && S.run.x_vehicle) || 'melissa' /* 2 Dec 2026 (owner): a new run starts with Serge driving Melissa's car */, day = keep.day || (S.run && S.run.x_date) || today();
     var opt = function (v, t, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + t + '</option>'; };
     var h = '<h1>Delivery planner</h1><p class="sub">Open deliveries, shop to stops and back. Pickup orders are left out. FlyPost orders become one drop-off at their office; orders marked FlyPost - Pick Up, or already handed to FlyPost, are left out.</p>';
-    /* 3 Dec 2026 (owner): every open run carries its number (the one in the link), its stops and when it was last saved, and the
+    /* 3 Dec 2026 (owner): every open run carries its number (the one in the link), its number of stops (no time: the number is the identifier), and the
        list of the other open runs stays on screen while one is being edited - two runs of the same day and driver share a name */
     var runLabel = function (r) {
-      var n = 0, t = ''; try { JSON.parse(r.x_stop_order || '[]').forEach(function (p) { n += 1 + (p.group || []).length; }); } catch (e) { }
-      try { t = new Date(String(r.write_date).replace(' ', 'T') + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { }
-      return '<b>Run ' + r.id + '</b> · ' + esc(String(r.x_name || '').replace(/^Delivery run /, '')) + ' · ' + n + (n === 1 ? ' stop' : ' stops') + (t ? ' · saved ' + t : '') + (r.x_state === 'sent' ? ' · sent' : ' · draft'); };
+      var n = 0; try { JSON.parse(r.x_stop_order || '[]').forEach(function (p) { n += 1 + (p.group || []).length; }); } catch (e) { }
+      return '<b>Run ' + r.id + '</b> · ' + esc(String(r.x_name || '').replace(/^Delivery run /, '')) + ' · ' + n + (n === 1 ? ' stop' : ' stops') + (r.x_state === 'sent' ? ' · sent' : ' · draft'); };
     var others = (S.runs || []).filter(function (r) { return !S.run || r.id !== S.run.id; });
     var list = others.length ? '<div style="margin-top:6px">' + (S.run ? 'Other open runs:' : 'Open runs:') + others.map(function (r) { return '<div><a href="/delivery-planner?run=' + r.id + '">' + runLabel(r) + '</a></div>'; }).join('') + '</div>' : '';
     if (S.run) { h += '<div class="box">Editing ' + runLabel(S.run) + '. <a href="/delivery-planner">Start a new run</a>' + list + '</div>'; }
