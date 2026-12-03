@@ -19,5 +19,5 @@ for move in records:
             continue
         if move.description_picking and move.description_picking != product.display_name:
             move.write({'description_picking_manual': product.display_name})
-    except (AttributeError, KeyError, ValueError):
+    except Exception:
         continue
