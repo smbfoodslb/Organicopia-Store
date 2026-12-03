@@ -19,26 +19,35 @@
   function css() {
     if (document.getElementById("smbcc-css")) { return; }
     var s = document.createElement("style"); s.id = "smbcc-css";
-    s.textContent = ".smbcc{display:flex;gap:6px;align-items:stretch;width:100%}.smbcc>select{flex:0 0 auto;width:8.2em;max-width:38%;text-overflow:ellipsis;min-width:0;font:inherit;padding:0 6px;border:1px solid #cfd6d3;border-radius:8px;background:#fff;color:inherit}.smbcc>input{flex:1 1 auto;min-width:0}.smbcc>.smbcc-p{flex:0 0 auto;align-self:center;font:inherit;font-weight:600;white-space:nowrap;opacity:.8}.smbcc>select.form-select,.smbcc>select.form-control{border-radius:.375rem}";
+    s.textContent = ".smbcc{display:flex;gap:6px;align-items:stretch;width:100%}.smbcc>select{flex:0 0 auto;width:auto;max-width:58%;min-width:0;font:inherit;padding:0 6px;border:1px solid #cfd6d3;border-radius:8px;background:#fff;color:inherit}.smbcc>input{flex:1 1 auto;min-width:0}.smbcc>select.form-select,.smbcc>select.form-control{border-radius:.375rem}";
     document.head.appendChild(s); }
   function enhance(real) {
     if (!real || real.getAttribute("data-smbcc")) { return; }
     real.setAttribute("data-smbcc", "1"); css();
     var wrap = document.createElement("span"); wrap.className = "smbcc";
     var sel = document.createElement("select"); sel.setAttribute("aria-label", "Country");
-    /* owner, 3 Dec 2026: the country NAME first in the list (a letter typed jumps to it), the code shown right before the number */
-    var pre = document.createElement("span"); pre.className = "smbcc-p"; pre.setAttribute("aria-hidden", "true"); sel.setAttribute("autocomplete", "tel-country-code");
+    /* owner, 3 Dec 2026: two boxes only. The list reads "Country +code" (name first, so a typed letter jumps to the country;
+       the code ends the box, right beside the number). The closed box is sized to its text; a long name is shortened there only. */
     /* the box the customer types in: the number WITHOUT the country code (owner, 3 Dec 2026: the code is in its own box and
        must not show a second time). The original field is kept, hidden, and always holds the full "+<code><number>". */
     var vis = document.createElement("input"); vis.type = "tel"; vis.id = real.id + "_n"; vis.className = real.className; vis.setAttribute("autocomplete", "tel-national"); vis.setAttribute("inputmode", "tel");
     vis.setAttribute("placeholder", "Phone number");
     if (real.required || real.hasAttribute("required")) { vis.required = true; real.required = false; real.removeAttribute("required"); }
     if (real.classList.contains("form-control")) { sel.className = "form-select"; }
-    C.forEach(function (c) { var o = document.createElement("option"); o.value = c.iso; o.textContent = c.name; o.setAttribute("data-code", c.code); sel.appendChild(o); });
-    real.parentNode.insertBefore(wrap, real); wrap.appendChild(sel); wrap.appendChild(pre); wrap.appendChild(vis); wrap.appendChild(real);
+    C.forEach(function (c) { var o = document.createElement("option"); o.value = c.iso; o.textContent = c.name + " +" + c.code; o.setAttribute("data-full", o.textContent); o.setAttribute("data-name", c.name); o.setAttribute("data-code", c.code); sel.appendChild(o); });
+    real.parentNode.insertBefore(wrap, real); wrap.appendChild(sel); wrap.appendChild(vis); wrap.appendChild(real);
     try { real.type = "hidden"; } catch (e) { real.style.display = "none"; }
     var lab = real.id ? document.querySelector('label[for="' + real.id + '"]') : null; if (lab) { lab.setAttribute("for", vis.id); }
-    var last = null;
+    var last = null, cv = null;
+    function full() { for (var i = 0; i < sel.options.length; i++) { var o = sel.options[i]; if (o.textContent !== o.getAttribute("data-full")) { o.textContent = o.getAttribute("data-full"); } } }
+    function fit() { /* closed box: as wide as "Country +code", at most 58% of the row; a longer name is cut with "…" and the code kept */
+      full(); var o = sel.options[sel.selectedIndex]; if (!o || !wrap.clientWidth) { return; }
+      try { cv = cv || document.createElement("canvas").getContext("2d"); var st = getComputedStyle(sel); cv.font = st.fontStyle + " " + st.fontWeight + " " + st.fontSize + " " + st.fontFamily;
+        var pad = 46, max = Math.floor(wrap.clientWidth * 0.58), name = o.getAttribute("data-name"), tail = " +" + o.getAttribute("data-code"), txt = name + tail;
+        while (name.length > 3 && cv.measureText(txt).width + pad > max) { name = name.slice(0, -1); txt = name.replace(/\s+$/, "") + "…" + tail; }
+        o.textContent = txt; sel.style.width = Math.ceil(cv.measureText(txt).width + pad) + "px"; } catch (e) {} }
+    ["mousedown", "touchstart", "keydown", "focus"].forEach(function (ev) { sel.addEventListener(ev, full, { passive: true }); });
+    sel.addEventListener("blur", fit); window.addEventListener("resize", fit);
     function code() { return sel.options[sel.selectedIndex].getAttribute("data-code"); }
     function pick(c) { if (c && (c.code !== code() || C.filter(function (x) { return x.code === c.code; }).length === 1)) { sel.value = c.iso; } }
     function store() { /* visible box + country -> the real field */
@@ -46,7 +55,7 @@
       if (d && (v.charAt(0) === "+" || v.indexOf("00") === 0)) { /* a full international number was typed or pasted: the list follows, the code leaves the box */
         d = d.replace(/^00/, ""); var c = byNumber(d); if (c) { pick(c); d = d.slice(c.code.length); vis.value = d; } }
       d = d.replace(/^0+/, "");
-      pre.textContent = "+" + code();
+      fit();
       last = d ? "+" + code() + d : ""; real.value = last; }
     function load() { /* the real field -> visible box + country (a saved number, or one a script filled in) */
       var v = (real.value || "").trim(), d = v.replace(/\D/g, "");
