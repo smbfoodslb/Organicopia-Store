@@ -427,7 +427,7 @@
        list of the other open runs stays on screen while one is being edited - two runs of the same day and driver share a name */
     var runLabel = function (r) {
       var n = 0; try { JSON.parse(r.x_stop_order || '[]').forEach(function (p) { n += 1 + (p.group || []).length; }); } catch (e) { }
-      return '<b>Run ' + r.id + '</b> · ' + esc(String(r.x_name || '').replace(/^Delivery run /, '')) + ' · ' + n + (n === 1 ? ' stop' : ' stops') + (r.x_state === 'sent' ? ' · sent' : ' · draft'); };
+      return '<b>Run ' + r.id + '</b> · ' + esc(String(r.x_name || '').replace(/^(Run \d+ - )?Delivery run /, '')) + ' · ' + n + (n === 1 ? ' stop' : ' stops') + (r.x_state === 'sent' ? ' · sent' : ' · draft'); };
     var others = (S.runs || []).filter(function (r) { return !S.run || r.id !== S.run.id; });
     var list = others.length ? '<div style="margin-top:6px">' + (S.run ? 'Other open runs:' : 'Open runs:') + others.map(function (r) { return '<div><a href="/delivery-planner?run=' + r.id + '">' + runLabel(r) + '</a></div>'; }).join('') + '</div>' : '';
     if (S.run) { h += '<div class="box">Editing ' + runLabel(S.run) + '. <a href="/delivery-planner">Start a new run</a>' + list + '</div>'; }

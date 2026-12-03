@@ -18,14 +18,17 @@ for run in records.sudo():
         emp = env['hr.employee'].sudo().browse(int(who))
         phone = emp.mobile_phone or emp.work_phone or False
     # the car is part of the name so the driver sees it in the stop list and can flag a wrong one (owner, 23 Nov 2026)
-    name = 'Delivery run %s - %s' % (day.strftime('%d %b %Y'), NAMES.get(who, ''))
+    # the run's number (its record id, the one in the planner link) leads the name and the WhatsApp text, so the driver
+    # can take several runs of one day in order (owner, 3 Dec 2026). The WhatsApp wording is Meta-approved and fixed:
+    # the number rides in its first variable, "Delivery run for RUN 152, Thu 03 Dec is ready: ..."
+    name = 'Run %d - Delivery run %s - %s' % (run.id, day.strftime('%d %b %Y'), NAMES.get(who, ''))
     if CARS.get(run.x_vehicle):
         name = '%s - %s' % (name, CARS.get(run.x_vehicle))
     vals = {
         'x_name': name,
         'x_date': day,
         'x_who': who,
-        'x_date_label': day.strftime('%a %d %b'),
+        'x_date_label': 'RUN %d, %s' % (run.id, day.strftime('%a %d %b')),
         'x_stops_label': str(run.x_stops or 0),
         'x_km_label': '%.1f' % (run.x_km or 0.0),
         'x_duration': duration,
