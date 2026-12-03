@@ -8,11 +8,16 @@
 # Here: when the line has no description typed by hand, no order line behind it, and the product has none of the three
 # "Description on ..." texts, the description is set to the product's name, which the screen and the printouts show as the
 # product alone. The product's Internal notes are not touched.
+# Fail-safe (owner, 3 Dec 2026, on upgrades): if a later Odoo version renames or drops a field used here, the rule does
+# nothing for that line instead of stopping the transfer; the notes then show again until the rule is adjusted.
 for move in records:
-    product = move.product_id
-    if not product or move.description_picking_manual or move.sale_line_id or move.purchase_line_id:
+    try:
+        product = move.product_id
+        if not product or move.description_picking_manual or move.sale_line_id or move.purchase_line_id:
+            continue
+        if product.description_picking or product.description_pickingin or product.description_pickingout:
+            continue
+        if move.description_picking and move.description_picking != product.display_name:
+            move.write({'description_picking_manual': product.display_name})
+    except (AttributeError, KeyError, ValueError):
         continue
-    if product.description_picking or product.description_pickingin or product.description_pickingout:
-        continue
-    if move.description_picking and move.description_picking != product.display_name:
-        move.write({'description_picking_manual': product.display_name})
