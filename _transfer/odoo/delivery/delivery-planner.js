@@ -131,6 +131,11 @@
           S.stops.forEach(function (s) { if (first[s.partner] == null) { first[s.partner] = s.id; } s.g = first[s.partner]; });
           if (S.run && saved.length) {
             S.stops.forEach(function (s) { if (savedGroup[s.id] != null && byId(savedGroup[s.id])) { var to = byId(savedGroup[s.id]).g; S.stops.forEach(function (o) { if (o.partner === s.partner) { o.g = to; } }); } });
+            /* 3 Dec 2026 (owner): an order that was not in the saved run joins the stop of the contact it "delivers with", as on a
+               new run, so adding it later does not make a second stop at the same door. Stops saved with the run keep their
+               grouping (a split made on purpose stays). */
+            S.stops.forEach(function (a) { if (savedGroup[a.id] != null || a.fly) { return; }
+              S.stops.forEach(function (b) { if (a.g !== b.g && !b.fly && (a.mate === b.partner || b.mate === a.partner)) { var from = a.g, to = b.g; S.stops.forEach(function (o) { if (o.g === from && savedGroup[o.id] == null) { o.g = to; } }); } }); });
           } else {
             S.stops.forEach(function (a) { S.stops.forEach(function (b) { if (a.g !== b.g && !a.fly && !b.fly && (a.mate === b.partner || b.mate === a.partner)) { var from = b.g; S.stops.forEach(function (o) { if (o.g === from) { o.g = a.g; } }); } }); });
           }
