@@ -1,0 +1,18 @@
+# Transfers: no product "Internal notes" under the product line (owner, 3 Dec 2026). base.automation on stock.move, on create
+# and on write of product_id.
+# Odoo fills a transfer line's description from the product: its "Description on Receptions / Delivery Orders / Picking"
+# and, when those are empty, the product's Internal notes (product.description). About 35 products carry an imported
+# marketing text there ("Indulge in the delicious taste ... *Category* ... *Attributes* ..."), which then showed in full under
+# the product on every transfer that does not come from a sales or purchase order line: the return receipt of a credit
+# note, a hand-made transfer, the printed slip. Lines that come from an order keep the order line's own text.
+# Here: when the line has no description typed by hand, no order line behind it, and the product has none of the three
+# "Description on ..." texts, the description is set to the product's name, which the screen and the printouts show as the
+# product alone. The product's Internal notes are not touched.
+for move in records:
+    product = move.product_id
+    if not product or move.description_picking_manual or move.sale_line_id or move.purchase_line_id:
+        continue
+    if product.description_picking or product.description_pickingin or product.description_pickingout:
+        continue
+    if move.description_picking and move.description_picking != product.display_name:
+        move.write({'description_picking_manual': product.display_name})
