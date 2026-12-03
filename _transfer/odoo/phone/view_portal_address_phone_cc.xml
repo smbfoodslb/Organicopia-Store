@@ -1,0 +1,7 @@
+<data>
+  <!-- Checkout address and My Account (both websites): the country-code list in front of the phone box
+       (/smb/phone-cc.js, SMB 3 Dec 2026). Only the script is added; the phone box stays Odoo's own field. -->
+  <xpath expr="//input[@id='o_phone']" position="after">
+    <script src="/smb/phone-cc.js?v=__V__" defer="defer"/>
+  </xpath>
+</data>
