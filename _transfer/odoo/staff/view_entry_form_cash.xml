@@ -14,6 +14,7 @@
         <field name="x_partner_id" string="Customer" required="1" readonly="id" options="{'no_create': True, 'no_open': True}"/>
         <field name="x_invoice_id" string="Invoice paid" readonly="id" domain="[('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('payment_state', 'in', ('not_paid', 'partial')), '|', ('partner_id', '=', x_partner_id), ('commercial_partner_id', '=', x_partner_id)]" options="{'no_create': True, 'no_open': True}" placeholder="Leave empty only if there is no invoice"/>
         <!-- 3 Dec 2026 (owner): the chosen invoice's total and what is still unpaid, shown on the tablet too -->
+        <field name="x_invoice_currency_id" invisible="1"/>
         <field name="x_invoice_total" invisible="not x_invoice_id"/>
         <field name="x_invoice_due" invisible="not x_invoice_id"/>
         <field name="x_sale_id" string="Order" readonly="1" invisible="not x_sale_id" options="{'no_open': True}"/>
