@@ -1,12 +1,12 @@
 <list string="Delivery runs" default_order="x_date desc, id desc" create="0">
   <field name="x_name"/>
-  <field name="x_date"/>
-  <field name="x_who"/>
-  <field name="x_vehicle"/>
-  <field name="x_stops"/>
-  <field name="x_km" string="Planned km"/>
+  <field name="x_date" optional="hide"/>
+  <field name="x_who" optional="hide"/>
+  <field name="x_vehicle" optional="hide"/>
+  <field name="x_stops" optional="hide"/>
+  <field name="x_km" string="Planned km" optional="hide"/>
   <field name="x_km_final"/>
-  <field name="x_duration"/>
+  <field name="x_duration" optional="hide"/>
   <field name="x_left_at" optional="show"/>
   <field name="x_back_at" optional="show"/>
   <field name="x_out_label" optional="show"/>
