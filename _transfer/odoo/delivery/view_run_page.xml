@@ -73,7 +73,7 @@
           <div t-elif="lines" class="info">At each stop, tap Delivered or Not delivered. Where money is collected, check the amount first and change it if the customer paid a different amount. If the customer pays by Whish instead of cash, or cash instead of Whish, tap the blue line under the amount. The manager confirms afterwards.</div>
           <a t-if="run.x_route_url" class="go" t-att-href="run.x_route_url" target="_blank" rel="noopener">Open the whole route in Google Maps</a>
           <!-- 3 Dec 2026 (owner): the driver taps when he leaves the shop and when he is back, so the time out is known -->
-          <div t-if="run.x_left_at or not run.x_back_at" class="ho tr" id="trl">
+          <div t-if="run.x_left_at or (not run.x_back_at and run.x_state != 'done')" class="ho tr" id="trl">
             <div t-if="run.x_left_at" class="hs">Run began at <span class="lt" t-att-data-utc="run.x_left_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.</div>
             <button t-else="" type="button" class="b" data-trip="left">Begin run</button>
             <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
@@ -169,7 +169,7 @@
             <div class="hn">Cash you keep counts on your statement until you hand it over.</div>
             <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
           </div>
-          <div class="ho tr" id="trb">
+          <div t-if="run.x_back_at or run.x_state != 'done'" class="ho tr" id="trb">
             <div t-if="run.x_back_at" class="hs"><t t-if="run.x_end in ('last', 'other')">Run finished at </t><t t-else="">Back at the shop at </t><span class="lt" t-att-data-utc="run.x_back_at.strftime('%Y-%m-%dT%H:%M:%SZ')"/>.<t t-if="run.x_out_label"> Out for <t t-out="run.x_out_label"/>.</t><t t-if="run.x_state == 'done'"> The run is marked completed.</t><t t-if="run.x_back_note"> Reason given: <t t-out="run.x_back_note"/></t></div>
             <button t-else="" type="button" class="b" data-trip="back"><t t-if="run.x_end in ('last', 'other')">I have finished the run</t><t t-else="">I am back at the shop</t></button>
             <div t-if="not run.x_back_at and run.x_state != 'done'" class="hn">This also marks the run completed.</div>
@@ -236,7 +236,7 @@
           /* Begin run / back at the shop (owner, 3 Dec 2026). Both ask in the pop-up first. "Back" with stops not reported yet
              warns, names them, and goes on only with a reason typed. A stop cannot be reported before the run has begun. */
           Array.prototype.forEach.call(document.querySelectorAll('.lt'), function (s) { try { s.textContent = new Date(s.getAttribute('data-utc')).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { } });
-          function begun() { return !!document.querySelector('#trl .hs') || !!document.querySelector('#trb .hs') || !!document.querySelector('.rep[data-rep]'); }
+          function begun() { return !document.querySelector('#trl .b') || !!document.querySelector('.rep[data-rep]'); }
           function missing() { var m = []; Array.prototype.forEach.call(document.querySelectorAll('.rep'), function (b) { if (!b.getAttribute('data-rep')) { m.push(b.getAttribute('data-stop')); } }); return m; }
           function sendTrip(kind, note) {
             var box = document.getElementById(kind === 'left' ? 'trl' : 'trb'), tb = box.querySelector('.b'), fd = new FormData();
