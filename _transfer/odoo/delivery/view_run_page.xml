@@ -48,7 +48,7 @@
         .ask[hidden]{display:none}
         .askb{background:#fff;border-radius:12px;padding:18px 16px;max-width:420px;width:100%;text-align:center}
         .askq{font-size:19px;font-weight:700;color:#123d36;margin-bottom:6px}.askq.no{color:#9b1c1c}
-        .askd{color:#34443f;margin-bottom:14px}.askr{display:block;width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:2px solid #9b1c1c;border-radius:8px;margin:0 0 12px}.askb .b:disabled{opacity:.45}
+        .askd{color:#34443f;margin-bottom:14px}.askr{display:block;width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:2px solid #9b1c1c;border-radius:8px;margin:0 0 12px}.askr[hidden]{display:none}.askb .b:disabled{opacity:.45}
         .askb .b{display:block;width:100%;margin:0 0 8px;padding:13px}
         .gone{background:#fff;border:1px solid #d5e0dd;border-radius:9px;padding:16px;margin-top:30px;text-align:center}
       </style>
@@ -96,7 +96,7 @@
                 </div>
               </t>
               <t t-set="sl" t-value="lines.filtered(lambda l: l.x_stop == st['n'])"/>
-              <div t-if="sl" class="rep" t-att-data-stop="st['n']" t-att-data-pick="'1' if st.get('pickup') else None">
+              <div t-if="sl" class="rep" t-att-data-stop="st['n']" t-att-data-pick="'1' if st.get('pickup') else None" t-att-data-rep="sl[0].x_report or None">
                 <t t-set="r" t-value="sl[0].x_report"/>
                 <t t-set="pu" t-value="bool(st.get('pickup'))"/>
                 <div t-if="r == 'delivered'" class="st ok">Reported: <t t-out="'picked up' if pu else 'delivered'"/></div>
@@ -236,8 +236,8 @@
           /* Begin run / back at the shop (owner, 3 Dec 2026). Both ask in the pop-up first. "Back" with stops not reported yet
              warns, names them, and goes on only with a reason typed. A stop cannot be reported before the run has begun. */
           Array.prototype.forEach.call(document.querySelectorAll('.lt'), function (s) { try { s.textContent = new Date(s.getAttribute('data-utc')).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { } });
-          function begun() { return !!document.querySelector('#trl .hs') || !!document.querySelector('.rep .st'); }
-          function missing() { var m = []; Array.prototype.forEach.call(document.querySelectorAll('.rep'), function (b) { if (!b.querySelector('.st')) { m.push(b.getAttribute('data-stop')); } }); return m; }
+          function begun() { return !!document.querySelector('#trl .hs') || !!document.querySelector('.rep[data-rep]'); }
+          function missing() { var m = []; Array.prototype.forEach.call(document.querySelectorAll('.rep'), function (b) { if (!b.getAttribute('data-rep')) { m.push(b.getAttribute('data-stop')); } }); return m; }
           function sendTrip(kind, note) {
             var box = document.getElementById(kind === 'left' ? 'trl' : 'trb'), tb = box.querySelector('.b'), fd = new FormData();
             fd.append('csrf_token', C); fd.append('x_name', kind); fd.append('x_token', T); fd.append('x_stop', '0'); fd.append('x_note', note || '');
