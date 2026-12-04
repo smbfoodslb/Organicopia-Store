@@ -14,6 +14,11 @@
         .go{display:block;text-align:center;background:#123d36;color:#fff;text-decoration:none;font-weight:600;padding:13px;border-radius:9px;margin:10px 0 16px}
         .stop{background:#fff;border:1px solid #d5e0dd;border-radius:9px;padding:11px 12px;margin-bottom:10px}
         .top{display:flex;gap:10px;align-items:flex-start}
+        /* 4 Dec 2026 (owner): a pick-up stop must catch the eye - purple, as in the planner */
+        .stop.pu{background:#f4ecfb;border:2px solid #6b3fa0;border-left-width:9px}.stop.pu .n{background:#6b3fa0}.stop.pu .t{color:#4a2a78}
+        .stop.pu .what{background:#6b3fa0;color:#fff;font-weight:600}.stop.pu .p{border-top-color:#d9c8ee}.stop.pu .rep{border-top-color:#d9c8ee}
+        .pub{display:inline-block;background:#6b3fa0;color:#fff;font-weight:700;font-size:13px;letter-spacing:.06em;padding:3px 10px;border-radius:6px;margin-bottom:8px}
+        .puc{background:#f4ecfb;border:2px solid #6b3fa0;color:#4a2a78;font-weight:600;border-radius:9px;padding:10px 12px;margin-bottom:12px}
         .n{flex:none;width:30px;height:30px;border-radius:50%;background:#123d36;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
         .t{font-weight:600;color:#123d36}
         .what{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:12px;background:#e6efec;color:#2d4a44;font-size:15px}
@@ -78,9 +83,12 @@
             <button t-else="" type="button" class="b" data-trip="left">Begin run</button>
             <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
           </div>
+          <t t-set="pus" t-value="[x['n'] for x in json.loads(run.x_stops_json or '[]') if x.get('pickup')]"/>
+          <div t-if="pus" class="puc"><t t-out="'This run has %d pick-up stop%s: stop %s.' % (len(pus), '' if len(pus) == 1 else 's', ', '.join([str(n) for n in pus]))"/> Nothing is delivered there, something is collected.</div>
           <t t-foreach="json.loads(run.x_stops_json or '[]')" t-as="st">
             <div t-if="run.x_start == 'first' and st['n'] == 2" class="note">Before this stop: go to the shop and load the remaining orders.</div>
-            <div class="stop" t-attf-id="s#{st['n']}">
+            <div t-attf-class="stop #{'pu' if st.get('pickup') else ''}" t-attf-id="s#{st['n']}">
+              <div t-if="st.get('pickup')" class="pub">PICK-UP</div>
               <div class="top">
                 <div class="n" t-out="st['n']"/>
                 <div>
