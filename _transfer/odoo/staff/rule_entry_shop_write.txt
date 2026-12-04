@@ -1,0 +1,6 @@
+ir.rule 514 "Staff entries: shop changes only entries to collect" (x_staff_entry, group 111 Shop: Sales read-only, write only)
+domain_force since 4 Dec 2026:
+['|', ('x_state', '=', 'expected'), '&', ('x_state', '=', 'review'), ('x_type', '=', 'expense')]
+before: [('x_state', '=', 'expected')]
+Why: the expense form is saved by Odoo when the tablet's camera opens (tab hidden); the receipt photo is then written
+on the saved entry, which is already "To review". Confirmed or rejected expenses, cash and vehicle entries stay closed to the shop.

@@ -1,8 +1,8 @@
 <form string="Add expense">
   <sheet>
-    <div class="alert alert-info" role="alert" invisible="id">Something you paid for the shop with your own money. Add a photo of the receipt, then save. The manager checks it and it is added to your statement.</div>
-    <div class="alert alert-success" role="alert" invisible="not id">Saved. Waiting for the manager to check it.</div>
-    <div class="alert alert-warning" role="alert" invisible="not id or x_receipt">No receipt photo was saved with this expense. Give the paper receipt to the manager.</div>
+    <div class="alert alert-info" role="alert" invisible="id">Something you paid for the shop with your own money. Fill in the details, tap the camera under Receipt photo to take a photo of the receipt, then tap Save. The manager checks it and it is added to your statement.</div>
+    <div class="alert alert-success" role="alert" invisible="not id or not x_receipt">Saved. Waiting for the manager to check it.</div>
+    <div class="alert alert-warning" role="alert" invisible="not id or x_receipt">The expense is saved, but without a receipt photo yet. Tap the camera under Receipt photo, take the photo, then tap Save. No receipt at all? Leave it and tell the manager.</div>
     <group>
       <group>
         <field name="x_type" invisible="1"/>
@@ -12,13 +12,16 @@
         <field name="x_input" string="Amount paid ($)" required="1" readonly="id"/>
       </group>
       <group>
-        <field name="x_receipt" widget="image" string="Receipt photo" readonly="id" options="{'size': [0, 220]}"/>
+        <!-- 4 Dec 2026: the photo stays editable after saving. When the tablet's camera opens, the browser tab is hidden and
+             Odoo saves the form at that moment, without the photo; the photo taken afterwards must still be accepted.
+             Record rule 514 lets the shop write its own expenses while they are "To review". -->
+        <field name="x_receipt" widget="image" string="Receipt photo" options="{'size': [0, 220]}"/>
         <field name="x_note" string="Notes" readonly="id"/>
       </group>
     </group>
-    <div class="d-flex gap-2 mt-3" invisible="id">
+    <div class="d-flex gap-2 mt-3">
       <button name="__SAVED__" type="action" string="Save" class="btn btn-primary btn-lg"/>
-      <button special="cancel" string="Cancel" class="btn btn-secondary btn-lg"/>
+      <button special="cancel" string="Cancel" class="btn btn-secondary btn-lg" invisible="id"/>
     </div>
   </sheet>
 </form>
