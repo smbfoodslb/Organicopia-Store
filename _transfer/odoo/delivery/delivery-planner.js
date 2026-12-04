@@ -157,7 +157,7 @@
   function pickStop(c, note, on) {
     var has = !!(c.partner_latitude || c.partner_longitude), nm = c.x_delivery_short || c.name || c.commercial_company_name || '';
     if (c.parent_id && c.name && c.parent_id[1] && c.name.toLowerCase().indexOf(c.parent_id[1].toLowerCase()) < 0) { nm = c.parent_id[1] + ', ' + c.name; }
-    return { id: -c.id, pick: true, note: note || 'Pick up returns', picking: 'Pick-up', more: [], order: 'Pick-up', sale: 0, fly: false, retail: false, collect: 'account', due: 0, custom: 0, total: 0,
+    return { id: -c.id, pick: true, note: note || 'Pick up or returns', picking: 'Pick-up', more: [], order: 'Pick-up', sale: 0, fly: false, retail: false, collect: 'account', due: 0, custom: 0, total: 0,
       partner: c.id, parent: c.parent_id ? c.parent_id[0] : 0, mate: 0, g: -c.id, name: nm, phone: c.phone || '',
       addr: [c.street, c.street2, c.city, c.state_id && c.state_id[1]].filter(Boolean).join(', '),
       town: [c.city, c.state_id && c.state_id[1].replace(/\s*\([A-Z]+\)$/, '')].filter(Boolean).join(', '), hasTown: !!c.city, link: c.x_map_link || '', company: '', site: '',
@@ -411,7 +411,7 @@
       x_date: day, x_who: who, x_vehicle: veh, x_stops: S.route.order.length, x_km: Math.round(S.route.km * 10) / 10, x_minutes: S.route.minutes, x_route_url: routeUrl(),
       x_stop_order: JSON.stringify(S.route.order.map(function (id) { var s = byId(id); return s.virtual ? { picking: FLY, name: s.name, lat: s.lat, lng: s.lng, orders: [].concat.apply([], flyOrders().map(function (f) { return [{ picking: f.id, ref: f.picking, order: f.order, name: f.name }].concat((f.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: f.order, name: f.name }; })); })) } : { picking: s.id, ref: s.picking, order: s.order, name: s.name, lat: s.lat, lng: s.lng, group: (s.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: s.order, name: s.name }; }).concat([].concat.apply([], members(s.g).filter(function (m) { return m !== s; }).map(function (m) { return [{ picking: m.id, ref: m.picking, order: m.order, name: m.name }].concat((m.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: m.order, name: m.name }; })); }))) }; }))
     };
-    var so = JSON.parse(vals.x_stop_order); so.forEach(function (o) { var st = byId(o.picking); if (st && st.pick) { o.pickup = st.partner; o.note = (st.note || '').trim() || 'Pick up returns'; } }); vals.x_stop_order = JSON.stringify(so);
+    var so = JSON.parse(vals.x_stop_order); so.forEach(function (o) { var st = byId(o.picking); if (st && st.pick) { o.pickup = st.partner; o.note = (st.note || '').trim() || 'Pick up or returns'; } }); vals.x_stop_order = JSON.stringify(so);
     S.busy = true; render();
     var p = S.run ? rpc('x_delivery_run', 'write', [[S.run.id], vals]).then(function () { return S.run.id; }) : rpc('x_delivery_run', 'create', [Object.assign({ x_state: 'draft', x_name: 'Delivery run' }, vals)]);
     p.then(function (id) { id = Array.isArray(id) ? id[0] : id; return runAction(FINISH, id).then(function () { return rpc('x_delivery_run', 'read', [[id]], { fields: ['x_name', 'x_route_code', 'x_state', 'x_driver_phone', 'x_note', 'x_entry_id', 'x_collect_text'] }); }); })

@@ -1,4 +1,4 @@
-<list string="Driver returns" default_order="x_date desc, id desc" create="0" decoration-bf="x_state == 'new'" decoration-muted="x_state == 'done'">
+<list string="Driver return or pickup" default_order="x_date desc, id desc" create="0" decoration-bf="x_state == 'new'" decoration-muted="x_state == 'done'">
   <field name="x_date" string="Reported"/>
   <field name="x_customer_id" string="Customer"/>
   <field name="x_partner_id" string="Delivery address" optional="show"/>

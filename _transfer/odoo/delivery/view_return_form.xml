@@ -1,4 +1,4 @@
-<form string="Driver return" create="0">
+<form string="Driver return or pickup" create="0">
   <header>
     <field name="x_state" widget="statusbar" options="{'clickable': '1'}"/>
   </header>

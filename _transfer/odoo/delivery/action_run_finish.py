@@ -107,7 +107,7 @@ for run in records.sudo():
         if stop.get('pickup'):
             # pick-up stop (owner, 1 Dec 2026): a stop at a customer with no delivery, e.g. returned goods to collect
             pp = env['res.partner'].sudo().browse(int(stop.get('pickup') or 0)).exists()
-            note = (stop.get('note') or '').strip() or 'Pick up returns'
+            note = (stop.get('note') or '').strip() or 'Pick up or returns'
             parts.append('%d) %s: PICK-UP, %s' % (number, stop.get('name', ''), note))
             page.append({'n': number, 'title': stop.get('name', ''), 'what': 'PICK-UP: %s' % note, 'collect': False, 'pickup': True, 'lat': stop.get('lat'), 'lng': stop.get('lng'),
                          'people': [{'name': stop.get('name') or pp.display_name or '', 'phone': pp.phone or pp.commercial_partner_id.phone or '',
@@ -167,7 +167,7 @@ for run in records.sudo():
                 continue
             if stop.get('pickup'):
                 # a pick-up has its own line, numbered minus the contact's id, so the driver can report it
-                wanted.append((-int(stop.get('pickup')), 'PICK-UP · %s · %s' % (stop.get('name', ''), (stop.get('note') or '').strip() or 'Pick up returns'), stop_no))
+                wanted.append((-int(stop.get('pickup')), 'PICK-UP · %s · %s' % (stop.get('name', ''), (stop.get('note') or '').strip() or 'Pick up or returns'), stop_no))
                 continue
             for item in [stop] + (stop.get('group') or []):
                 pk = env['stock.picking'].sudo().browse(int(item.get('picking') or 0)).exists()
