@@ -142,13 +142,15 @@
               <div t-if="sl" class="ret" t-att-data-stop="st['n']">
                 <t t-set="rp" t-value="request.env['stock.picking'].sudo().browse([x for x in sl.mapped('x_picking') if x &gt; 0]).exists().mapped('partner_id') | request.env['res.partner'].sudo().browse([-x for x in sl.mapped('x_picking') if x &lt; 0]).exists()"/>
                 <t t-set="rn" t-value="request.env['x_delivery_return'].sudo().search_count([('x_run_id', '=', run.id), ('x_stop', '=', st['n'])])"/>
-                <a href="#" class="retl"><t t-out="'Photo of the return invoice' if st.get('pickup') else 'Return?'"/></a><span t-if="rn" class="retn"> · <t t-out="rn"/> return report(s) sent</span>
+                <a href="#" class="retl"><t t-out="'Photo of the invoice or receipt' if st.get('pickup') else 'Return?'"/></a><span t-if="rn" class="retn"> · <t t-out="rn"/> <t t-out="'photo report(s) sent' if st.get('pickup') else 'return report(s) sent'"/></span>
                 <div class="retb" t-att-hidden="None if st.get('pickup') and not rn else 'hidden'">
-                  <div class="rett">Take a photo of the return invoice. If there is no return invoice, take a photo of the returned products.</div>
+                  <!-- 4 Dec 2026 (owner): a pick-up is not always a return - the wording suits any paper handed over -->
+                  <div t-if="st.get('pickup')" class="rett">Take a photo of the invoice, receipt or return invoice you are given. If there is no paper, take a photo of what you picked up.</div>
+                  <div t-else="" class="rett">Take a photo of the return invoice. If there is no return invoice, take a photo of the returned products.</div>
                   <select t-if="len(rp) &gt; 1" class="retp"><t t-foreach="rp" t-as="pp"><option t-att-value="pp.id" t-out="pp.display_name"/></t></select>
                   <input type="file" class="retf" accept="image/*" multiple="multiple"/>
                   <input type="text" class="retx" maxlength="200" placeholder="Note (optional)"/>
-                  <button type="button" class="b rets">Send return photo</button>
+                  <button type="button" class="b rets"><t t-out="'Send photo' if st.get('pickup') else 'Send return photo'"/></button>
                   <div class="retw" hidden="hidden">Sending…</div>
                   <div class="err" hidden="hidden">Not sent. Check the connection and try again.</div>
                 </div>
