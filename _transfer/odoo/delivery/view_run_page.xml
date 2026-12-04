@@ -254,7 +254,7 @@
             var cash = [];
             if (status === 'delivered') { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { var i = d.querySelector('input'), m = d.getAttribute('data-m'), o = d.getAttribute('data-o');
               if (m === 'cash') { cash.push(i.getAttribute('data-sale') + '=' + (parseFloat(i.value) || 0)); } else if (o === 'collect') { cash.push(i.getAttribute('data-sale') + '=whish'); } }); }
-            var pin = box.querySelector('.payin'); if (status === 'delivered' && pin) { cash.push('pay=' + (parseFloat(pin.value) || 0)); }
+            var pin = box.querySelector('.payin'); if (status === 'delivered' &amp;&amp; pin) { cash.push('pay=' + (parseFloat(pin.value) || 0)); }
             fd.append('x_cash', cash.join(','));
             btn.disabled = true; box.querySelector('.err').hidden = true;
             fetch('/website/form/x_delivery_report', { method: 'POST', body: fd })
@@ -309,7 +309,7 @@
             var wh = 0;
             if (ok) { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { if (d.getAttribute('data-m') === 'cash') { cash.push('$' + (parseFloat(d.querySelector('input').value) || 0).toFixed(2)); } else { wh += 1; } }); }
             if (cash.length) { lines.push('Cash received: ' + cash.join(' + ')); }
-            var pin = box.querySelector('.payin'); if (ok && pin) { lines.push('You paid: $' + (parseFloat(pin.value) || 0).toFixed(2)); }
+            var pin = box.querySelector('.payin'); if (ok &amp;&amp; pin) { lines.push('You paid: $' + (parseFloat(pin.value) || 0).toFixed(2)); }
             if (wh) { lines.push('Pays by Whish: nothing collected'); }
             if (!ok) { lines.push(note ? 'Reason: ' + note : 'No reason written'); }
             var q = document.getElementById('askq'), y = document.getElementById('asky');
