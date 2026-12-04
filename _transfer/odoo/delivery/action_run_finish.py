@@ -108,8 +108,14 @@ for run in records.sudo():
             # pick-up stop (owner, 1 Dec 2026): a stop at a customer with no delivery, e.g. returned goods to collect
             pp = env['res.partner'].sudo().browse(int(stop.get('pickup') or 0)).exists()
             note = (stop.get('note') or '').strip() or 'Pick up or returns'
-            parts.append('%d) %s: PICK-UP, %s' % (number, stop.get('name', ''), note))
-            page.append({'n': number, 'title': stop.get('name', ''), 'what': 'PICK-UP: %s' % note, 'collect': False, 'pickup': True, 'lat': stop.get('lat'), 'lng': stop.get('lng'),
+            # 4 Dec 2026 (owner): the driver may have to pay here, out of the cash he collected on the run
+            try:
+                topay = round(float(stop.get('pay') or 0), 2)
+            except Exception:
+                topay = 0.0
+            topay = topay if 0.005 < topay < 100000 else 0.0
+            parts.append('%d) %s: PICK-UP, %s%s' % (number, stop.get('name', ''), note, (', PAY $%.2f' % topay) if topay else ''))
+            page.append({'n': number, 'title': stop.get('name', ''), 'what': 'PICK-UP: %s%s' % (note, (' · PAY $%.2f' % topay) if topay else ''), 'collect': False, 'pickup': True, 'pay': topay, 'lat': stop.get('lat'), 'lng': stop.get('lng'),
                          'people': [{'name': stop.get('name') or pp.display_name or '', 'phone': pp.phone or pp.commercial_partner_id.phone or '',
                                      'addr': ', '.join(x for x in [pp.street, pp.street2, pp.city] if x)}] if pp else []})
             continue

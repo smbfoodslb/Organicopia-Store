@@ -37,6 +37,7 @@
         .b.on.ok{background:#1d6b3f;border-color:#1d6b3f;color:#fff}.b.on.no{background:#9b1c1c;border-color:#9b1c1c;color:#fff}
         .b.no{border-color:#9b1c1c;color:#9b1c1c}
         .why input{font:inherit;width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9c7c3;border-radius:8px;margin:4px 0 8px}
+        .payb{margin:0 0 10px;padding:10px;border:2px solid #6b3fa0;border-radius:10px;background:#fff}.payb label{display:block;font-weight:700;color:#4a2a78;margin-bottom:4px}.payb input{font:inherit;font-size:22px;font-weight:700;width:170px;padding:9px 10px;border:2px solid #6b3fa0;border-radius:8px}.payb .pn{font-size:14px;color:#4a2a78;margin-top:6px}
         .cash{margin:0 0 10px}.cash label{display:block;font-weight:600;color:#9b1c1c;margin-bottom:4px}
         .cash .lw{font-weight:600;color:#1f5d3a;margin-bottom:4px}
         .cash .sw{display:block;margin-top:6px;background:none;border:0;padding:4px 0;font:inherit;font-size:14px;color:#3b5bdb;text-decoration:underline}
@@ -72,6 +73,8 @@
           <div t-if="run.x_note" class="note" t-out="run.x_note"/>
           <t t-set="lines" t-value="run.x_line_ids"/>
           <t t-set="locked" t-value="bool(run.x_deliveries_done)"/>
+          <!-- 4 Dec 2026 (owner): money the driver pays at pick-up stops, out of the cash he collected (expense entries "Paid at pick-up") -->
+          <t t-set="paidmap" t-value="{e.x_partner_id.id: e for e in request.env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'expense'), ('x_name', 'like', 'Paid at pick-up')])}"/>
           <t t-set="cashdone" t-value="{e.x_sale_id.id: e for e in request.env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'cash')])}"/>
           <div t-if="lines and locked" class="info">The manager has confirmed the deliveries of this run.</div>
           <div t-elif="lines and run.x_reported == 'all'" class="info">Every stop is reported. The manager will confirm the deliveries.</div>
@@ -127,6 +130,13 @@
                   <div t-elif="en and en.x_state in ('review', 'confirmed')" class="st ok">Cash reported<t t-if="len(st.get('cash')) &gt; 1"> for <t t-out="c['order']"/></t>: $<t t-out="'%.2f' % en.x_input"/></div>
                   <div t-elif="en and en.x_state == 'rejected'" class="st no">Cash not collected<t t-if="len(st.get('cash')) &gt; 1"> for <t t-out="c['order']"/></t></div>
                 </t>
+                <t t-set="pe" t-value="paidmap.get(-sl[0].x_picking) if pu and sl[0].x_picking &lt; 0 else False"/>
+                <div t-if="pu and st.get('pay') and not locked" class="payb">
+                  <label>You pay here ($)</label>
+                  <input type="number" inputmode="decimal" min="0" step="0.01" class="payin" t-att-value="'%.2f' % (pe.x_input if pe and pe.x_state != 'rejected' else st['pay'])"/>
+                  <div class="pn">Pay from the cash you collected on this run. If you pay a different amount, change it before you tap Picked up. It comes off the cash you hand over.</div>
+                </div>
+                <div t-if="pe and pe.x_state in ('review', 'confirmed')" class="st ok">Paid here: $<t t-out="'%.2f' % pe.x_input"/></div>
                 <t t-if="not locked">
                   <button type="button" t-attf-class="b ok #{'on' if r == 'delivered' else ''}" data-s="delivered"><t t-out="'Picked up' if pu else 'Delivered'"/></button>
                   <button type="button" t-attf-class="b no #{'on' if r == 'failed' else ''}" data-s="failed"><t t-out="'Not picked up' if pu else 'Not delivered'"/></button>
@@ -160,9 +170,11 @@
           </t>
           <t t-set="got" t-value="sum([e.x_input for e in cashdone.values() if e.x_state in ('review', 'confirmed')])"/>
           <t t-set="todo" t-value="sum([e.x_input for e in cashdone.values() if e.x_state == 'expected'])"/>
+          <t t-set="paidout" t-value="sum([e.x_input for e in paidmap.values() if e.x_state in ('review', 'confirmed')])"/>
           <div t-if="cashdone" class="total">
-            <div class="tl">Total cash collected on this run</div>
-            <div class="tv">$<t t-out="'%.2f' % got"/></div>
+            <div class="tl"><t t-if="paidout &gt; 0.005">Cash to hand over</t><t t-else="">Total cash collected on this run</t></div>
+            <div class="tv">$<t t-out="'%.2f' % (got - paidout)"/></div>
+            <div t-if="paidout &gt; 0.005" class="ts">Collected $<t t-out="'%.2f' % got"/> − paid at pick-up $<t t-out="'%.2f' % paidout"/></div>
             <div t-if="todo &gt; 0.005" class="ts">Still to collect: $<t t-out="'%.2f' % todo"/></div>
             <div class="ts"><t t-out="len([e for e in cashdone.values() if e.x_state in ('review', 'confirmed')])"/> payment(s) reported.<t t-if="run.x_who != 'owner'"> Hand this amount to the manager.</t></div>
           </div>
@@ -242,6 +254,7 @@
             var cash = [];
             if (status === 'delivered') { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { var i = d.querySelector('input'), m = d.getAttribute('data-m'), o = d.getAttribute('data-o');
               if (m === 'cash') { cash.push(i.getAttribute('data-sale') + '=' + (parseFloat(i.value) || 0)); } else if (o === 'collect') { cash.push(i.getAttribute('data-sale') + '=whish'); } }); }
+            var pin = box.querySelector('.payin'); if (status === 'delivered' && pin) { cash.push('pay=' + (parseFloat(pin.value) || 0)); }
             fd.append('x_cash', cash.join(','));
             btn.disabled = true; box.querySelector('.err').hidden = true;
             fetch('/website/form/x_delivery_report', { method: 'POST', body: fd })
@@ -296,6 +309,7 @@
             var wh = 0;
             if (ok) { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { if (d.getAttribute('data-m') === 'cash') { cash.push('$' + (parseFloat(d.querySelector('input').value) || 0).toFixed(2)); } else { wh += 1; } }); }
             if (cash.length) { lines.push('Cash received: ' + cash.join(' + ')); }
+            var pin = box.querySelector('.payin'); if (ok && pin) { lines.push('You paid: $' + (parseFloat(pin.value) || 0).toFixed(2)); }
             if (wh) { lines.push('Pays by Whish: nothing collected'); }
             if (!ok) { lines.push(note ? 'Reason: ' + note : 'No reason written'); }
             var q = document.getElementById('askq'), y = document.getElementById('asky');

@@ -22,7 +22,11 @@ for run in records.sudo():
             'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'}}}
         continue
     entries = env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'cash'), ('x_state', 'in', ('review', 'confirmed')), ('x_settled', '=', False)])
-    total = round(sum(entries.mapped('x_input')), 2)
+    # 4 Dec 2026 (owner): what the driver paid at pick-up stops came out of this cash, so it moves with it and she
+    # receives (and carries on her statement) only the difference
+    paid = env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'expense'), ('x_state', 'in', ('review', 'confirmed')), ('x_settled', '=', False), ('x_name', 'like', 'Paid at pick-up')])
+    total = round(sum(entries.mapped('x_input')) - sum(paid.mapped('x_input')), 2)
+    entries = entries | paid
     for e in entries:
         e.write({'x_who': '5', 'x_employee_id': MELISSA, 'x_note': ('%s\n' % e.x_note if e.x_note else '') + 'Melissa accepted the cash from the driver (PIN checked).'})
     run.write({'x_handover': 'ok5', 'x_handover_amount': total})

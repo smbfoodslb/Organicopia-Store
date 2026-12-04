@@ -98,12 +98,14 @@ for rep in records.sudo():
         if run and run.x_date and (today - run.x_date).days <= 7 and run.x_who in ('5', '7') and ho in ('keep', '5', 'owner') and not (ho == '5' and run.x_who == '5') and run.x_handover != 'ok5':
             entries = env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'cash'), ('x_state', '=', 'review')])
             if entries:
-                total = round(sum(entries.mapped('x_input')), 2)
+                # 4 Dec 2026 (owner): what the driver paid at pick-up stops comes off the cash he hands over
+                paid = env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'expense'), ('x_state', 'in', ('review', 'confirmed')), ('x_settled', '=', False), ('x_name', 'like', 'Paid at pick-up')])
+                total = round(sum(entries.mapped('x_input')) - sum(paid.mapped('x_input')), 2)
                 text = {'keep': 'kept by the driver', '5': 'handed to Melissa, waiting for her to accept', 'owner': 'handed to Mustafa'}[ho]
                 run.write({'x_handover': {'keep': 'keep', '5': 'wait5', 'owner': 'owner'}[ho], 'x_handover_amount': total, 'x_handover_at': datetime.datetime.now()})
-                for e in entries:
+                for e in entries | paid:
                     e.write({'x_note': ('%s\n' % e.x_note if e.x_note else '') + 'Driver on the stop list: cash %s.' % text})
-                run.message_post(body='Driver reported on the stop list: cash %s ($%.2f, %s payment(s)).' % (text, total, len(entries)))
+                run.message_post(body='Driver reported on the stop list: cash %s ($%.2f, %s payment(s)%s).' % (text, total, len(entries), (', after $%.2f paid at pick-up' % sum(paid.mapped('x_input'))) if paid else ''))
                 rep.write({'x_name': 'applied: %s cash %s' % (run.x_name, ho)})
         continue
     if run and not run.x_deliveries_done and run.x_date and (today - run.x_date).days <= 7 and rep.x_status in ('delivered', 'failed'):
@@ -116,6 +118,32 @@ for rep in records.sudo():
                 'x_delivered': rep.x_status == 'delivered',
             })
             run.write({'x_reported': 'all' if all(l.x_report for l in run.x_line_ids) else 'part'})
+            # 4 Dec 2026 (owner): a pick-up stop where the driver pays. x_cash "pay=122.00" with "Picked up": one expense
+            # entry "Paid at pick-up" on the driver's statement (company owes him that amount, so it comes off the cash he
+            # holds), in review for the owner like any expense; a second report updates it, "Not picked up" rejects it.
+            # Not for a run the owner drives himself (his own money). The supplier's bill is paid in Odoo by the owner.
+            pl = lines.filtered(lambda l: l.x_picking < 0)[:1]
+            if pl and run.x_who in ('5', '7'):
+                pp = env['res.partner'].sudo().browse(-pl.x_picking).exists()
+                paid_e = env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'expense'), ('x_partner_id', '=', pp.id), ('x_name', 'like', 'Paid at pick-up'), ('x_settled', '=', False)], limit=1) if pp else env['x_staff_entry']
+                amt = 0.0
+                for part in (rep.x_cash or '').split(','):
+                    if part.startswith('pay='):
+                        try:
+                            amt = round(float(part[4:]), 2)
+                        except Exception:
+                            amt = 0.0
+                amt = amt if 0 <= amt < 100000 else 0.0
+                if rep.x_status == 'delivered' and amt > 0.005 and pp:
+                    what = (pl.x_name or '').split(' · ')[-1] if ' · ' in (pl.x_name or '') else ''  # line name: "PICK-UP · contact · note"
+                    desc = 'Paid at pick-up: %s - %s (%s, stop %s)' % (pp.display_name, what or 'pick-up', run.x_name or '', rep.x_stop)
+                    if paid_e and paid_e.x_state != 'confirmed':
+                        paid_e.write({'x_input': amt, 'x_amount': amt, 'x_state': 'review', 'x_desc': desc, 'x_name': 'Expense: %s' % desc})
+                    elif not paid_e:
+                        env['x_staff_entry'].sudo().create({'x_type': 'expense', 'x_who': run.x_who, 'x_run_id': run.id, 'x_partner_id': pp.id, 'x_input': amt, 'x_desc': desc, 'x_date': today,
+                                                            'x_note': 'Paid by the driver at a pick-up stop of %s, out of the cash collected on the run. Reported on the stop-list page.' % (run.x_name or 'the run')})
+                elif paid_e and paid_e.x_state == 'review':
+                    paid_e.write({'x_state': 'rejected', 'x_amount': 0.0, 'x_note': ('%s\n' % paid_e.x_note if paid_e.x_note else '') + ('Stop reported not picked up.' if rep.x_status == 'failed' else 'Reported again with nothing paid.')})
             # Cash collected at this stop (only with "Delivered"): x_cash is "saleId=amount,saleId=amount". Each amount goes
             # on the run's "To collect" entry of that order, which then becomes an ordinary "Cash received" entry waiting
             # for the owner, exactly as the tablet's Confirm received does; 0 marks it not collected. An entry the

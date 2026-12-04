@@ -154,10 +154,11 @@
   /* Pick-up stop (owner, 1 Dec 2026): a stop at a customer with no delivery, e.g. to collect returned goods. It has no
      transfer: its id is minus the contact's id, and it is saved in the stop order with "pickup" (the contact) and "note". */
   var PF = ['name', 'commercial_company_name', 'street', 'street2', 'city', 'state_id', 'phone', 'partner_latitude', 'partner_longitude', 'x_map_link', 'parent_id', 'x_delivery_short'];
-  function pickStop(c, note, on) {
+  function pickStop(c, note, on, pay) {
     var has = !!(c.partner_latitude || c.partner_longitude), nm = c.x_delivery_short || c.name || c.commercial_company_name || '';
     if (c.parent_id && c.name && c.parent_id[1] && c.name.toLowerCase().indexOf(c.parent_id[1].toLowerCase()) < 0) { nm = c.parent_id[1] + ', ' + c.name; }
-    return { id: -c.id, pick: true, note: note || 'Pick up or returns', picking: 'Pick-up', more: [], order: 'Pick-up', sale: 0, fly: false, retail: false, collect: 'account', due: 0, custom: 0, total: 0,
+    /* 4 Dec 2026 (owner): a pick-up can carry an amount the driver pays there, out of the cash he collected (s.pay) */
+    return { id: -c.id, pick: true, note: note || 'Pick up or returns', pay: pay > 0 ? Math.round(pay * 100) / 100 : 0, picking: 'Pick-up', more: [], order: 'Pick-up', sale: 0, fly: false, retail: false, collect: 'account', due: 0, custom: 0, total: 0,
       partner: c.id, parent: c.parent_id ? c.parent_id[0] : 0, mate: 0, g: -c.id, name: nm, phone: c.phone || '',
       addr: [c.street, c.street2, c.city, c.state_id && c.state_id[1]].filter(Boolean).join(', '),
       town: [c.city, c.state_id && c.state_id[1].replace(/\s*\([A-Z]+\)$/, '')].filter(Boolean).join(', '), hasTown: !!c.city, link: c.x_map_link || '', company: '', site: '',
@@ -165,10 +166,10 @@
   }
   function loadPickups() {
     var want = [];
-    if (S.run) { try { JSON.parse(S.run.x_stop_order || '[]').forEach(function (p, i) { if (p.pickup) { want.push({ id: p.pickup, note: p.note, at: i }); } }); } catch (e) { } }
+    if (S.run) { try { JSON.parse(S.run.x_stop_order || '[]').forEach(function (p, i) { if (p.pickup) { want.push({ id: p.pickup, note: p.note, pay: parseFloat(p.pay) || 0, at: i }); } }); } catch (e) { } }
     if (!want.length) { return Promise.resolve(); }
     return rpc('res.partner', 'read', [want.map(function (w) { return w.id; })], { fields: PF }).then(function (ps) {
-      want.forEach(function (w) { var c = ps.filter(function (p) { return p.id === w.id; })[0]; if (c && !byId(-c.id)) { S.stops.splice(Math.min(w.at, S.stops.length), 0, pickStop(c, w.note, true)); } });
+      want.forEach(function (w) { var c = ps.filter(function (p) { return p.id === w.id; })[0]; if (c && !byId(-c.id)) { S.stops.splice(Math.min(w.at, S.stops.length), 0, pickStop(c, w.note, true, w.pay)); } });
     });
   }
   function pickSearch() {
@@ -411,7 +412,7 @@
       x_date: day, x_who: who, x_vehicle: veh, x_stops: S.route.order.length, x_km: Math.round(S.route.km * 10) / 10, x_minutes: S.route.minutes, x_route_url: routeUrl(),
       x_stop_order: JSON.stringify(S.route.order.map(function (id) { var s = byId(id); return s.virtual ? { picking: FLY, name: s.name, lat: s.lat, lng: s.lng, orders: [].concat.apply([], flyOrders().map(function (f) { return [{ picking: f.id, ref: f.picking, order: f.order, name: f.name }].concat((f.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: f.order, name: f.name }; })); })) } : { picking: s.id, ref: s.picking, order: s.order, name: s.name, lat: s.lat, lng: s.lng, group: (s.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: s.order, name: s.name }; }).concat([].concat.apply([], members(s.g).filter(function (m) { return m !== s; }).map(function (m) { return [{ picking: m.id, ref: m.picking, order: m.order, name: m.name }].concat((m.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: m.order, name: m.name }; })); }))) }; }))
     };
-    var so = JSON.parse(vals.x_stop_order); so.forEach(function (o) { var st = byId(o.picking); if (st && st.pick) { o.pickup = st.partner; o.note = (st.note || '').trim() || 'Pick up or returns'; } }); vals.x_stop_order = JSON.stringify(so);
+    var so = JSON.parse(vals.x_stop_order); so.forEach(function (o) { var st = byId(o.picking); if (st && st.pick) { o.pickup = st.partner; o.note = (st.note || '').trim() || 'Pick up or returns'; if (st.pay > 0.005) { o.pay = st.pay; } } }); vals.x_stop_order = JSON.stringify(so);
     S.busy = true; render();
     var p = S.run ? rpc('x_delivery_run', 'write', [[S.run.id], vals]).then(function () { return S.run.id; }) : rpc('x_delivery_run', 'create', [Object.assign({ x_state: 'draft', x_name: 'Delivery run' }, vals)]);
     p.then(function (id) { id = Array.isArray(id) ? id[0] : id; return runAction(FINISH, id).then(function () { return rpc('x_delivery_run', 'read', [[id]], { fields: ['x_name', 'x_route_code', 'x_state', 'x_driver_phone', 'x_note', 'x_entry_id', 'x_collect_text'] }); }); })
@@ -491,6 +492,7 @@
           '<div class="addr">' + esc(s.addr || 'No address') + (s.phone ? ' · ' + esc(s.phone) : '') + '</div>' +
           '<span class="tag" style="background:#ece3f6;color:#4a2a78">Pick-up, no delivery</span><span class="tag ' + (s.pin === 'saved' ? 'ok">Pin saved' : s.pin === 'approx' ? 'warn">Pin is a guess' : 'bad">No location') + '</span><br>' +
           '<input class="picknote" data-id="' + s.id + '" type="text" maxlength="120" value="' + esc(s.note || '') + '" placeholder="What to pick up" style="width:100%;box-sizing:border-box;padding:5px;border:1px solid #b9c9c5;border-radius:6px;font:inherit;margin:4px 0">' +
+          '<label style="display:flex;align-items:center;gap:6px;margin:0 0 6px;font-weight:600;color:#4a2a78">Driver pays here $<input class="pickpay" data-id="' + s.id + '" type="number" min="0" step="0.01" value="' + (s.pay > 0.005 ? s.pay.toFixed(2) : '') + '" placeholder="0.00" style="width:110px;padding:5px;border:1px solid #b9c9c5;border-radius:6px;font:inherit"><span class="leg" style="font-weight:400">(taken from the cash he collects; leave empty if nothing to pay)</span></label>' +
           (s.pin === 'approx' ? '<button class="small" data-a="okpin" data-id="' + s.id + '">Pin is right</button>' : '') +
           '<button class="small" data-a="pin" data-id="' + s.id + '">' + (s.pin === 'saved' ? 'Move pin' : 'Set pin') + '</button><button class="small" data-a="pickdel" data-id="' + s.id + '">Remove</button>' +
           (/^https?:\/\//.test(s.link) ? '<a class="leg" target="_blank" rel="noopener" href="' + esc(s.link) + '">Open customer\'s map link</a>' : '') + '</div></div></div>';
@@ -590,6 +592,7 @@
     document.getElementById('side').addEventListener('click', onClick);
     document.getElementById('side').addEventListener('change', function (e) { if (e.target.id === 'day') { if (!S.run) { autoTick(e.target.value); S.route = null; S.saved = null; drawLine(null); if (S.map && window.google) { S.stops.forEach(marker); S.fly.on = flyOrders().length > 0; marker(S.fly); } } render(); return; }
       if (e.target.className === 'picknote') { var ps = byId(parseInt(e.target.getAttribute('data-id'), 10)); if (ps) { ps.note = e.target.value; S.saved = null; } return; }
+      if (e.target.className === 'pickpay') { var pp = byId(parseInt(e.target.getAttribute('data-id'), 10)); if (pp) { var v = parseFloat(e.target.value); pp.pay = v > 0 ? Math.round(v * 100) / 100 : 0; S.saved = null; } return; }
       if (e.target.id === 'startmode') { S.start.mode = e.target.value; S.start.pick = false; S.route = null; S.saved = null; drawLine(null); startMarker(); render(); }
       if (e.target.id === 'startfirst') { S.start.first = parseInt(e.target.value, 10) || null; S.route = null; S.saved = null; drawLine(null); render(); }
       if (e.target.id === 'endmode') { S.end.mode = e.target.value; S.end.pick = false; S.route = null; S.saved = null; drawLine(null); endMarker(); render(); }
