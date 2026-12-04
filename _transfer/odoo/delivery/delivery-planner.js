@@ -49,6 +49,7 @@
     '#map{flex:3 1 480px;min-height:60vh;background:#dfe7e5}h1{font-size:20px;margin:0 0 4px;color:#123d36}h2{font-size:15px;margin:18px 0 6px;color:#123d36}' +
     '.sub{color:#5b6f6a;margin:0 0 12px}.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.row label{flex:1 1 120px;font-size:12px;color:#5b6f6a}' +
     'select,input[type=date]{width:100%;padding:7px;border:1px solid #b9c9c5;border-radius:6px;font:inherit;background:#fff;box-sizing:border-box}' +
+    '.dayhead{font-weight:600;color:#123d36;border-bottom:2px solid #123d36;padding:2px 2px 4px;margin:14px 0 8px}' +
     '.grp{border:2px solid #1d6b3f;border-radius:10px;padding:6px 6px 0;margin-bottom:9px;background:#eef6f2}.grphead{font-weight:600;color:#123d36;margin:2px 4px 6px}' +
     '.stop{background:#fff;border:1px solid #d5e0dd;border-radius:8px;padding:9px 10px;margin-bottom:7px}.stop.off{opacity:.6}.stop b{color:#123d36}' +
     '.top{display:flex;gap:8px;align-items:flex-start}.top input{margin-top:3px}.grow{flex:1;min-width:0}.addr{color:#5b6f6a;font-size:12.5px}' +
@@ -139,7 +140,12 @@
           } else {
             S.stops.forEach(function (a) { S.stops.forEach(function (b) { if (a.g !== b.g && !a.fly && !b.fly && (a.mate === b.partner || b.mate === a.partner)) { var from = b.g; S.stops.forEach(function (o) { if (o.g === from) { o.g = a.g; } }); } }); });
           }
-          if (S.run && saved.length) { S.stops.sort(function (a, b) { var x = saved.indexOf(a.id), y = saved.indexOf(b.id); return (x < 0 ? 999 : x) - (y < 0 ? 999 : y); }); }
+          /* 4 Dec 2026 (owner): the list is in order of the delivery's scheduled date - late ones first, then day by day, a
+             delivery with no date last; within a day by customer name. A saved run keeps its own stops on top, in the order they
+             were saved; the deliveries that are not in it follow by date. */
+          var byDate = function (a, b) { var x = a.sched || '9999', y = b.sched || '9999'; return x < y ? -1 : x > y ? 1 : ((a.name || '').localeCompare(b.name || '') || a.id - b.id); };
+          S.stops.forEach(function (s) { s.inRun = !!(S.run && saved.indexOf(s.id) >= 0); });
+          S.stops.sort(function (a, b) { var x = saved.indexOf(a.id), y = saved.indexOf(b.id); if (S.run && (x >= 0 || y >= 0)) { return (x < 0 ? 9999 : x) - (y < 0 ? 9999 : y); } return byDate(a, b); });
         });
       });
     });
@@ -468,7 +474,13 @@
     /* Orders that are one stop are drawn together in one box, so the list shows stops, not orders (owner, 24 Nov 2026). */
     var drawn = {}, boxes = [];
     S.stops.forEach(function (s) { if (drawn[s.id]) { return; } var m = s.on && !s.fly ? members(s.g) : [s]; if (m.indexOf(s) < 0) { m = [s]; } m.forEach(function (x) { drawn[x.id] = 1; }); boxes.push(m); });
+    /* 4 Dec 2026 (owner): a heading wherever the scheduled date changes, so the list reads day by day */
+    var lastDay = null, runDay = pickDay();
+    var dayKey = function (x) { return x.pick ? (S.run ? 'In this run' : 'Pick-up stops') : x.inRun ? 'In this run' : !x.sched ? 'No date' : nice(x.sched) + (x.sched < runDay ? ' · late' : x.sched === runDay ? ' · the run\'s day' : ''); };
     boxes.forEach(function (m) {
+      var k = dayKey(m[0]);
+      if (k !== lastDay) { lastDay = k; var nk = boxes.filter(function (o) { return dayKey(o[0]) === k; }).length;
+        h += '<div class="dayhead">' + esc(k) + ' <span class="leg">(' + nk + (nk === 1 ? ' stop' : ' stops') + ')</span></div>'; }
       if (m.length > 1) {
         var tot = 0; m.forEach(function (x) { if (x.collect === 'collect') { tot += x.custom > 0.005 ? x.custom : (x.invoiced && x.due < 0.005 ? 0 : x.due); } });
         h += '<div class="grp"><div class="grphead">One stop · ' + esc(names(m[0])) + ' · ' + m.length + ' orders' + (tot > 0.005 ? ' · <span class="tag bad">Collect $' + money(tot) + ' in total</span>' : '') + '</div>';
