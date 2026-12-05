@@ -10,14 +10,24 @@
 # product alone. The product's Internal notes are not touched.
 # Fail-safe (owner, 3 Dec 2026, on upgrades): if a later Odoo version renames or drops a field used here, the rule does
 # nothing for that line instead of stopping the transfer; the notes then show again until the rule is adjusted.
+# 5 Dec 2026 (owner, receipt NO-NR/IN/00029 of S100338 showed the Zaffi Taffy notes): a line that comes from an order can
+# also get the Internal notes (a receipt made from a sales order line when its quantity is lowered after a route change).
+# Such a line is now cleaned too when its text is the Internal notes: it does not contain the product's name and its start is
+# found in the notes. A line carrying the order line's own text (which holds the product's name) is left as it is.
 for move in records:
     try:
         product = move.product_id
-        if not product or move.description_picking_manual or move.sale_line_id or move.purchase_line_id:
+        if not product or move.description_picking_manual:
             continue
         if product.description_picking or product.description_pickingin or product.description_pickingout:
             continue
-        if move.description_picking and move.description_picking != product.display_name:
-            move.write({'description_picking_manual': product.display_name})
+        text = (move.description_picking or '').strip()
+        if not text or text == product.display_name:
+            continue
+        if move.sale_line_id or move.purchase_line_id:
+            notes = product.description or ''
+            if product.name in text or not notes or text[:20] not in notes:
+                continue
+        move.write({'description_picking_manual': product.display_name})
     except Exception:
         continue
