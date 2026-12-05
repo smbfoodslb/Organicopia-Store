@@ -196,7 +196,7 @@ let modalNum = null;
 function renderModalPrice() { const p = byNum[modalNum]; const q = cart[modalNum] || 0;
   $("modalPrice").innerHTML = LOCKED() ? lockHtml() : purchasable(p) ? priceHtml(p) + controlHtml(p) + (q ? `<div class="qtyrow" style="width:100%"><span class="hint">${money(lineAmt(p, q))} in your order</span></div>` : "") : `<div class="unavail" style="border:0;padding:0;margin:0">${unavailText(p)}</div>` }
 function openProduct(num) { const p = byNum[num]; modalNum = num;
-  $("modalImg").src = imgSrc(p); $("modalImg").alt = p.name;
+  $("modalImg").src = imgSrc(p); $("modalImg").alt = p.name; renderGallery(p);
   $("modalCat").textContent = `${p.ref || ""} · ${p.brand || ""} · ${p.cat}`.replace(/^ · /, "");
   $("modalName").textContent = p.name; $("modalSub").textContent = subText(p);
   $("modalTags").innerHTML = tagsHtml(p);
@@ -280,3 +280,22 @@ applyLock(); initLocations(); renderCatalog(); renderCart(); srvRefresh();
   window.addEventListener("scroll", on, { passive: true }); on();
   b.addEventListener("click", () => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
 })();
+
+// ---- Product popup: extra photos + nutrition facts (thumbnail row under the photo) ----
+function renderGallery(p) {
+  const box = $("modalThumbs"); if (!box) return;
+  const ph = $("modalImg").closest(".photo"); ph.classList.remove("is-nut");
+  const main = p.img ? p.img.replace("image_512", "image_1024") : imgSrc(p);
+  const list = [{ big: main, small: p.img ? p.img.replace("image_512", "image_128") : imgSrc(p) }]
+    .concat((p.imgs || []).map(i => ({ big: `/web/image/product.image/${i}/image_1024`, small: `/web/image/product.image/${i}/image_128` })));
+  if (p.nut) list.push({ big: `/web/image/product.product/${p.num}/x_nutrition_image`, small: `/web/image/product.product/${p.num}/x_nutrition_image/128x128`, nut: true });
+  $("modalImg").src = main;
+  if (list.length < 2) { box.hidden = true; box.innerHTML = ""; return }
+  box.innerHTML = list.map((t, k) => `<button type="button" class="${k ? "" : "on"}${t.nut ? " nf" : ""}" data-big="${t.big}"${t.nut ? ' data-nut="1"' : ""} aria-label="${t.nut ? "Nutrition facts" : "Photo " + (k + 1)}"><img src="${t.small}" alt="" loading="lazy">${t.nut ? "<span>Nutrition facts</span>" : ""}</button>`).join("");
+  box.hidden = false;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#modalThumbs button");
+  if (b) { $("modalThumbs").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); $("modalImg").src = b.dataset.big; $("modalImg").closest(".photo").classList.toggle("is-nut", !!b.dataset.nut); return }
+  if (e.target.id === "modalImg" && e.target.closest(".photo.is-nut")) window.open(e.target.src, "_blank", "noopener");
+});

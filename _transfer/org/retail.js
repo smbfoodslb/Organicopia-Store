@@ -191,7 +191,7 @@ let modalNum = null;
 function renderModalTiers() { const p = byNum[modalNum]; const q = cart[modalNum] || 0;
   $("modalTiers").innerHTML = purchasable(p) ? tierHtml(p, q) + (q ? `<div class="qtyrow"><span class="qty"><button type="button" data-dec="${p.num}">−</button><span>${q}</span><button type="button" data-inc="${p.num}">+</button></span><span class="amt">${saveHtml(p, q)}${saleOn() ? `<s class="was">${money(p.tiers[0].price * q)}</s>` : ""}<span>${money(unitPrice(p, q) * q)} in basket</span></span></div>` : "") : `<div class="unavail">${unavailText(p)}</div>` }
 function openProduct(num) { const p = byNum[num]; modalNum = num;
-  $("modalImg").src = imgSrc(p); $("modalImg").alt = p.name; $("modalCat").textContent = p.cat + (isMade(p) ? " · Made with Intention" : " · Sourced with Intention");
+  $("modalImg").src = imgSrc(p); $("modalImg").alt = p.name; renderGallery(p); $("modalCat").textContent = p.cat + (isMade(p) ? " · Made with Intention" : " · Sourced with Intention");
   $("modalName").textContent = p.name; $("modalSub").textContent = subText(p);
   $("modalTags").innerHTML = tagsHtml(p);
   $("modalBadges").innerHTML = (p.certs || []).map(b => `<span>${esc(b)}</span>`).join("");
@@ -335,3 +335,22 @@ renderCatalog(); renderCart();
   const set = () => document.documentElement.style.setProperty("--bars-h", (bars.hidden ? 0 : bars.offsetHeight) + "px");
   set(); window.addEventListener("resize", set); if (window.ResizeObserver) new ResizeObserver(set).observe(bars); setInterval(set, 60000);
 })();
+
+// ---- Product popup: extra photos + nutrition facts (thumbnail row under the photo) ----
+function renderGallery(p) {
+  const box = $("modalThumbs"); if (!box) return;
+  const ph = $("modalImg").closest(".photo"); ph.classList.remove("is-nut");
+  const main = p.img ? p.img.replace("image_512", "image_1024") : imgSrc(p);
+  const list = [{ big: main, small: p.img ? p.img.replace("image_512", "image_128") : imgSrc(p) }]
+    .concat((p.imgs || []).map(i => ({ big: `/web/image/product.image/${i}/image_1024`, small: `/web/image/product.image/${i}/image_128` })));
+  if (p.nut) list.push({ big: `/web/image/product.product/${p.num}/x_nutrition_image`, small: `/web/image/product.product/${p.num}/x_nutrition_image/128x128`, nut: true });
+  $("modalImg").src = main;
+  if (list.length < 2) { box.hidden = true; box.innerHTML = ""; return }
+  box.innerHTML = list.map((t, k) => `<button type="button" class="${k ? "" : "on"}${t.nut ? " nf" : ""}" data-big="${t.big}"${t.nut ? ' data-nut="1"' : ""} aria-label="${t.nut ? "Nutrition facts" : "Photo " + (k + 1)}"><img src="${t.small}" alt="" loading="lazy">${t.nut ? "<span>Nutrition facts</span>" : ""}</button>`).join("");
+  box.hidden = false;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#modalThumbs button");
+  if (b) { $("modalThumbs").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); $("modalImg").src = b.dataset.big; $("modalImg").closest(".photo").classList.toggle("is-nut", !!b.dataset.nut); return }
+  if (e.target.id === "modalImg" && e.target.closest(".photo.is-nut")) window.open(e.target.src, "_blank", "noopener");
+});
