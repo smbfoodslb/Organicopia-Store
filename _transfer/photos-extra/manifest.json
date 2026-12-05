@@ -432,5 +432,75 @@
    "nutrition.png",
    428
   ]
+ },
+ "8526": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_cookie1.png"
+  ]
+ },
+ "8527": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_cookie2.png"
+  ]
+ },
+ "8528": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_cookie3.png"
+  ]
+ },
+ "8529": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_cookie4.png"
+  ]
+ },
+ "8433": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_house.png"
+  ]
+ },
+ "8434": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_house.png"
+  ]
+ },
+ "8471": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_ghee250.png"
+  ]
+ },
+ "8323": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_ghee500.png"
+  ]
+ },
+ "7989": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_cacao_powder.png"
+  ]
+ },
+ "7997": {
+  "extras": [],
+  "nut": [
+   "nutrition.png",
+   "nut_cacao_nibs.png"
+  ]
  }
 }
