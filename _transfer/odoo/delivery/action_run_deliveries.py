@@ -23,7 +23,10 @@ for run in records:
         for line in run.x_line_ids:
             pk = env['stock.picking'].sudo().browse(line.x_picking).exists()
             why = ''
-            if line.x_picking < 0:
+            if line.x_picking == 0:
+                # the FlyPost drop-off: nothing in stock to validate, the orders stay open until FlyPost delivers (8 Dec 2026)
+                why = 'handed to FlyPost' if line.x_delivered else 'not handed to FlyPost'
+            elif line.x_picking < 0:
                 # a pick-up stop: nothing in stock to validate (1 Dec 2026)
                 why = 'picked up' if line.x_delivered else 'not picked up'
             elif not line.x_delivered:
@@ -54,7 +57,7 @@ for run in records:
                     else:
                         why = 'Odoo asked a question, validate it by hand'
             line.sudo().write({'x_result': why})
-            if why not in ('validated', 'was already validated', 'picked up'):
+            if why not in ('validated', 'was already validated', 'picked up', 'handed to FlyPost'):
                 left.append('%s: %s' % (line.x_name, why))
         note = '%d validated on %s by %s.' % (done, datetime.date.today().strftime('%d %b %Y'), env.user.name)
         if left:

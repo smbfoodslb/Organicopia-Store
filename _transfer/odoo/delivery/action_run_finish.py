@@ -101,7 +101,7 @@ for run in records.sudo():
         number += 1
         if stop.get('orders') is not None:
             parts.append('%d) FlyPost drop-off: hand over %s' % (number, ', '.join(o.get('order', '') for o in stop.get('orders'))))
-            page.append({'n': number, 'title': 'FlyPost drop-off', 'what': 'hand over %s' % ', '.join(o.get('order', '') for o in stop.get('orders')), 'collect': False,
+            page.append({'n': number, 'title': 'FlyPost drop-off', 'what': 'hand over %s' % ', '.join(o.get('order', '') for o in stop.get('orders')), 'collect': False, 'fly': True,
                          'lat': stop.get('lat'), 'lng': stop.get('lng'), 'people': []})
             continue
         if stop.get('pickup'):
@@ -162,14 +162,18 @@ for run in records.sudo():
     vals['x_collect_text'] = ' | '.join(parts) or '-'
     vals['x_stops_json'] = json.dumps(page)
     # The run's own-driver deliveries, for the owner's "Confirm deliveries" list on the run form (owner, 23 Nov 2026).
-    # One line per delivery of every stop (also the other orders of a combined stop); FlyPost drop-offs are left
-    # out: handing a parcel to FlyPost is not delivery to the customer. Rebuilt only while nothing was confirmed.
+    # One line per delivery of every stop (also the other orders of a combined stop). A FlyPost drop-off has one line
+    # of its own (numbered 0): handing a parcel to FlyPost is not delivery to the customer. Rebuilt only while nothing
+    # was confirmed.
     if not run.x_deliveries_done:
         wanted = []
         stop_no = 0
         for stop in stops:
             stop_no += 1  # same numbering as the stop list above
             if stop.get('orders') is not None:
+                # 8 Dec 2026 (owner: "nothing to click to confirm he dropped off the order"): the FlyPost drop-off has its
+                # own line, numbered 0, so the driver can report it on the stop list; nothing is validated in stock for it
+                wanted.append((0, 'FLYPOST DROP-OFF · %s' % ', '.join(o.get('order', '') for o in stop.get('orders')), stop_no))
                 continue
             if stop.get('pickup'):
                 # a pick-up has its own line, numbered minus the contact's id, so the driver can report it
