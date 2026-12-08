@@ -102,10 +102,30 @@ if items:
         if pick.state != 'done':
             raise UserError('The delivery %s could not be validated.' % pick.name)
     ins = po.picking_ids.filtered(lambda k: k.state not in ('done', 'cancel'))
+    # 8 Dec 2026 (owner: bring anything, e.g. labels): a lot-tracked product is received with the lots smbfoods delivered
+    # (same lot name and expiry; the lot is made in SMBF when it does not exist there yet). Before, such a product stopped
+    # the receipt with "You need to supply a Lot/Serial number".
+    sent = {}
+    for ml in outs.mapped('move_line_ids'):
+        if ml.lot_id and ml.quantity > 0:
+            sent.setdefault(ml.product_id.id, []).append((ml.lot_id, ml.quantity))
+    Lot = env['stock.lot'].sudo()
     for pick in ins:
         pick.action_assign()
         for mv in pick.move_ids:
-            mv.write({'quantity': mv.product_uom_qty, 'picked': True})
+            if mv.product_id.tracking != 'none' and sent.get(mv.product_id.id):
+                mv.move_line_ids.unlink()
+                for lot, q in sent.pop(mv.product_id.id):
+                    lot3 = Lot.search([('name', '=', lot.name), ('product_id', '=', mv.product_id.id), ('company_id', 'in', [3, False])], limit=1)
+                    if not lot3:
+                        vals = {'name': lot.name, 'product_id': mv.product_id.id, 'company_id': 3}
+                        if 'expiration_date' in lot._fields and lot.expiration_date:
+                            vals['expiration_date'] = lot.expiration_date
+                        lot3 = Lot.with_company(C3).create(vals)
+                    env['stock.move.line'].sudo().with_company(C3).create({'move_id': mv.id, 'picking_id': pick.id, 'product_id': mv.product_id.id, 'lot_id': lot3.id, 'quantity': q, 'product_uom_id': mv.product_uom.id, 'location_id': mv.location_id.id, 'location_dest_id': mv.location_dest_id.id, 'company_id': 3})
+                mv.write({'picked': True})
+            else:
+                mv.write({'quantity': mv.product_uom_qty, 'picked': True})
         pick.with_context(skip_backorder=True, skip_sms=True).button_validate()
         if pick.state != 'done':
             raise UserError('The receipt %s could not be validated.' % pick.name)
