@@ -1,0 +1,12 @@
+{
+  "comment": "Quantities on customer and vendor documents without trailing zeros (\"1\", \"1.5\", \"0.125\"), whatever the Product Unit precision (SMB, 8 Dec 2026). One extension view per template, name smb.qty.plain.<template key>, priority 99. Each entry: [xpath, value, also remove t-esc / t-options].",
+  "format": "'{:,.3f}'.format(VALUE).rstrip('0').rstrip('.')",
+  "views": {
+    "account.report_invoice_document": [["//span[@t-field='line.quantity']", "line.quantity", false]],
+    "sale.report_saleorder_document": [["//span[@t-field='line.product_uom_qty'][not(@t-options)]", "line.product_uom_qty", false]],
+    "sale_management.sale_order_portal_optional_product_quantity": [["//span[@t-field='line.product_uom_qty']", "line.product_uom_qty", false]],
+    "purchase.report_purchaseorder_document": [["//span[@t-field='line.product_qty']", "line.product_qty", false], ["//span[@t-field='line.product_uom_qty']", "line.product_uom_qty", true]],
+    "purchase.report_purchasequotation_document": [["//span[@t-field='order_line.product_qty']", "order_line.product_qty", false], ["//span[@t-field='order_line.product_uom_qty']", "order_line.product_uom_qty", true]],
+    "purchase.purchase_order_portal_content": [["//span[@t-field='line.product_qty']", "line.product_qty", false]]
+  }
+}
