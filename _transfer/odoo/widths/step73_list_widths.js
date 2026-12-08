@@ -9,7 +9,7 @@
   for (const s of spec) {
     const [mod, nm] = s.xmlid.split('.');
     const inh = (await kw('ir.model.data', 'search_read', [[['module', '=', mod], ['name', '=', nm], ['model', '=', 'ir.ui.view']]], { fields: ['res_id'] }))[0].res_id;
-    const arch = '<data>\n' + Object.entries(s.widths).map(([f, w]) => `  <xpath expr="//field[@name='${f}']" position="attributes"><attribute name="width">${w}</attribute></xpath>`).join('\n') + '\n</data>';
+    const arch = '<data>\n' + Object.entries(s.widths).map(([f, w]) => `  <xpath expr="${/\[(\d+)\]$/.test(f) ? "(//field[@name='" + f.replace(/\[\d+\]$/, '') + "'])[" + f.match(/\[(\d+)\]$/)[1] + ']' : "//field[@name='" + f + "']"}" position="attributes"><attribute name="width">${w}</attribute></xpath>`).join('\n') + '\n</data>';
     const ex = await kw('ir.ui.view', 'search', [[['name', '=', s.name], ['inherit_id', '=', inh]]]);
     if (ex.length) { await kw('ir.ui.view', 'write', [ex, { arch_db: arch }]); out[s.name] = [ex[0], inh, 'updated']; }
     else { out[s.name] = [await kw('ir.ui.view', 'create', [{ name: s.name, model: s.model, inherit_id: inh, mode: 'extension', priority: 110, arch_db: arch }]), inh, 'created']; }
