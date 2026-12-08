@@ -23,12 +23,15 @@
   const auto = async (name, model, trigger, fields, file, domain) => { const a = await kw('base.automation', 'create', [Object.assign({ name, model_id: model, trigger, trigger_field_ids: [[6, 0, fields]] }, domain ? { filter_domain: domain } : {})]); const s = await kw('ir.actions.server', 'create', [{ name, model_id: model, state: 'code', code: await get(file), usage: 'base_automation', base_automation_id: a }]); return [a, s]; };
   out.autoLine = await auto('Order marked Ready: cleared when its products change', SOL, 'on_create_or_write', [await fid('sale.order.line', 'product_id'), await fid('sale.order.line', 'product_uom_qty')], 'odoo/ready/auto_ready_clear_line.py');
   out.autoState = await auto('Order marked Ready: cleared when no longer confirmed', SO, 'on_write', [await fid('sale.order', 'state')], 'odoo/ready/auto_ready_clear_state.py', "[('x_ready_at', '!=', False), ('state', '!=', 'sale')]");
+  // 8 Dec 2026 (owner): no fixed record numbers - parent views are found by external id, the shop's own two by name
+  const xmlid = async x => { const [m, n] = x.split('.'); const r = await kw('ir.model.data', 'search_read', [[['module', '=', m], ['name', '=', n], ['model', '=', 'ir.ui.view']]], { fields: ['res_id'] }); if (r.length !== 1) { throw new Error('view ' + x + ' not found'); } return r[0].res_id; };
+  const byName = async n => { const r = await kw('ir.ui.view', 'search', [[['name', '=', n], ['model', '=', 'sale.order'], ['inherit_id', '=', false]]]); if (r.length !== 1) { throw new Error('view named ' + n + ': ' + r.length + ' found'); } return r[0]; };
   const view = async (name, inherit, file) => kw('ir.ui.view', 'create', [{ name, model: 'sale.order', inherit_id: inherit, mode: 'extension', priority: 100, arch_db: (await get(file)).replace(/__READY__/g, out.ready).replace(/__NOTREADY__/g, out.notready) }]);
-  out.vShopList = await view('smb.shop.sale.order.list.ready', 5138, 'odoo/ready/view_shop_list_ready.xml');
-  out.vShopForm = await view('smb.shop.sale.order.form.ready', 5139, 'odoo/ready/view_shop_form_ready.xml');
-  out.vList = await view('sale.order.list.smb.ready', 1072, 'odoo/ready/view_order_list_ready.xml');
-  out.vForm = await view('sale.order.form.smb.ready', 1078, 'odoo/ready/view_order_form_ready.xml');
-  out.vSearch = await view('sale.order.search.smb.ready', 1079, 'odoo/ready/view_order_search_ready.xml');
+  out.vShopList = await view('smb.shop.sale.order.list.ready', await byName('smb.shop.sale.order.list'), 'odoo/ready/view_shop_list_ready.xml');
+  out.vShopForm = await view('smb.shop.sale.order.form.ready', await byName('smb.shop.sale.order.form'), 'odoo/ready/view_shop_form_ready.xml');
+  out.vList = await view('sale.order.list.smb.ready', await xmlid('sale.sale_order_tree'), 'odoo/ready/view_order_list_ready.xml');
+  out.vForm = await view('sale.order.form.smb.ready', await xmlid('sale.view_order_form'), 'odoo/ready/view_order_form_ready.xml');
+  out.vSearch = await view('sale.order.search.smb.ready', await xmlid('sale.view_sales_order_filter'), 'odoo/ready/view_order_search_ready.xml');
   const js = await get('odoo/delivery/delivery-planner.js');
   await kw('ir.attachment', 'write', [[att[0].id], { datas: btoa(unescape(encodeURIComponent(js))) }]);
   out.planner = (await kw('ir.attachment', 'read', [[att[0].id], ['checksum', 'file_size']]))[0];
