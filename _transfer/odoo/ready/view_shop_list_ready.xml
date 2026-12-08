@@ -1,7 +1,8 @@
 <data>
   <!-- Shop tablet list: "Ready" time and a one-tap "Mark Ready" button per order (SMB, 8 Dec 2026). -->
   <xpath expr="//field[@name='state']" position="after">
+    <field name="delivery_status" column_invisible="True"/>
     <field name="x_ready_at" string="Ready" widget="datetime" optional="show" width="140px" decoration-success="x_ready_at"/>
-    <button name="__READY__" type="action" string="Mark Ready" class="btn-primary" invisible="x_ready_at or state != 'sale'"/>
+    <button name="__READY__" type="action" string="Mark Ready" class="btn-primary" invisible="x_ready_at or state != 'sale' or delivery_status == 'full'"/>
   </xpath>
 </data>
