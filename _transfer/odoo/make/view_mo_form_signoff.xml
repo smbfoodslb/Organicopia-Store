@@ -5,7 +5,7 @@
        offered when no component is missing. -->
   <xpath expr="//field[@name='user_id']" position="after">
     <field name="x_employee_id" required="state not in ('done', 'cancel') and uid == 33" readonly="state in ('done', 'cancel')" options="{'no_create': True, 'no_open': True}"/>
-    <field name="x_signature" widget="signature" readonly="1" invisible="not x_signature"/>
+    <field name="x_signature" widget="signature" options="{'default_font': 'LaBelleAurore-Regular.ttf'}" readonly="1" invisible="not x_signature"/>
   </xpath>
   <xpath expr="//header/button[1]" position="before">
     <button name="__MF_ACT__" type="action" string="Make and finish" class="oe_highlight" confirm="Make and finish this order now? The components are taken from stock and the product is added to stock." invisible="state in ('done', 'cancel') or (state == 'draft' and x_short)"/>

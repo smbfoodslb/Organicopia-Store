@@ -22,7 +22,7 @@
       </group>
       <group>
         <field name="x_employee_id" string="Scrapped by" required="x_state != 'done' and uid == 33" readonly="x_state == 'done'" options="{'no_create': True, 'no_open': True}"/>
-        <field name="x_signature" widget="signature" required="x_state != 'done' and uid == 33" readonly="x_state == 'done'"/>
+        <field name="x_signature" widget="signature" options="{'default_font': 'LaBelleAurore-Regular.ttf'}" required="x_state != 'done' and uid == 33" readonly="x_state == 'done'"/>
       </group>
     </group>
     <field name="x_line_ids" readonly="x_state == 'done'">

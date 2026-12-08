@@ -26,7 +26,7 @@
       <group>
         <!-- 8 Dec 2026 (owner, fewer steps): no signature any more (an older entry still shows its own); "Produced by" is filled with Melissa when her PIN is accepted -->
         <field name="x_employee_id" string="Produced by" readonly="x_state == 'done'" options="{'no_create': True, 'no_open': True}"/>
-        <field name="x_signature" widget="signature" readonly="1" invisible="not x_signature"/>
+        <field name="x_signature" widget="signature" options="{'default_font': 'LaBelleAurore-Regular.ttf'}" readonly="1" invisible="not x_signature"/>
       </group>
     </group>
     <field name="x_line_ids" readonly="x_state == 'done'">
