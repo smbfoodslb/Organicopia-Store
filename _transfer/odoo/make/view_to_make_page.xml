@@ -242,6 +242,10 @@
             rpc('ir.actions.server','run',[[+ov.getAttribute('data-mf')]],{context:{smb_make:mk,allowed_company_ids:[co,co===3?1:3]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dmo').hidden=true;$('dok').hidden=true;$('dok2').hidden=true;$('dno').textContent='Close';run=null;}).catch(function(e){fail(e);$('dok2').disabled=false;armed=false;$('dok2').textContent='Make and finish now';});});
           $('dno').addEventListener('click',function(){ov.hidden=true;if(run===null){location.reload();}});
           $('dok').addEventListener('click',function(){if(run){$('dok').disabled=true;$('derr').hidden=true;run();}});
+          // 8 Dec 2026 (owner): before asking, the action says (context smb_plan, nothing written) whether a quantity is split
+          // across smbfoods warehouses and would first be gathered by an internal transfer; the question then says so.
+          function plan(ra,items,cb){if(!items.length){cb('');return;}
+            rpc('ir.actions.server','run',[[ra]],{context:{smb_plan:1,smb_bring:items,smb_move:[],allowed_company_ids:[3,1]}}).then(function(res){var t=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'';cb(t?'\n\nSplit across smbfoods warehouses:\n'+t:'');}).catch(function(e){show('Check the quantities',e.message,'',false,function(){});$('dok').hidden=true;});}
           var bb=$('bringbtn');if(bb){bb.addEventListener('click',function(){var own=$('own'),items=[],moves=[],txt=[],mtxt=[],bad='';
             Array.prototype.forEach.call(own.querySelectorAll('li'),function(li){var bq=li.querySelector('.bq'),q=bq?(parseFloat(bq.value)||0):parseFloat(li.getAttribute('data-qty')),mx=bq?parseFloat(bq.getAttribute('max')):NaN,t=li.textContent.replace(/\s*\((SMBF needs|to make in ).*$/,'').replace(/\s+/g,' ').trim();
               if(q&lt;=0){return;}if(!isNaN(mx)&amp;&amp;q&gt;mx+0.0005){bad=bad||(t.replace(/^.*?× /,'')+': only '+mx+' available, '+q+' entered.');}
@@ -249,8 +253,8 @@
               if(li.getAttribute('data-kind')==='move'){var co=+li.getAttribute('data-co')||3;it.push(co);moves.push(it);mtxt.push((co===3?'SMBF: ':'smbfoods: ')+t);}else{items.push(it);txt.push(t);}});
             if(bad||(!items.length&amp;&amp;!moves.length)){show('Check the quantities',bad||'Every quantity is 0: there is nothing to bring.','',false,function(){});$('dok').hidden=true;return;}
             var msg=(items.length?'From smbfoods:\n'+txt.join('\n')+'\n\nThis posts one invoice in smbfoods and one bill in SMBF.':'')+(items.length&amp;&amp;moves.length?'\n\n':'')+(moves.length?'Inside the same company, to its production stock (no invoice):\n'+mtxt.join('\n'):'');
-            show(items.length?'Bring from smbfoods to SMBF?':'Move to the production stock?',msg,items.length?'Yes, bring them':'Yes, move them',false,function(){
-              rpc('ir.actions.server','run',[[+own.getAttribute('data-ra')]],{context:{smb_bring:items,smb_move:moves,allowed_company_ids:[3,1]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dok').hidden=true;$('dno').textContent='Close';run=null;}).catch(fail);});});}
+            plan(+own.getAttribute('data-ra'),items,function(extra){show(items.length?'Bring from smbfoods to SMBF?':'Move to the production stock?',msg+extra,items.length?'Yes, bring them':'Yes, move them',false,function(){
+              rpc('ir.actions.server','run',[[+own.getAttribute('data-ra')]],{context:{smb_bring:items,smb_move:moves,smb_gather:1,allowed_company_ids:[3,1]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dok').hidden=true;$('dno').textContent='Close';run=null;}).catch(fail);});});});}
 
           // 8 Dec 2026 (owner): "Bring something else from smbfoods" - any stocked product, by search; same action as above
           var xq=$('xq');if(xq){var xs={},xt=null,r3=function(n){return Math.round(n*1000)/1000;};
@@ -271,8 +275,8 @@
             $('xbtn').addEventListener('click',function(){var items=[],txt=[],bad='';
               Object.keys(xs).forEach(function(k){var s=xs[k];if(s.qty&lt;=0){return;}if(s.qty>s.free+0.0005){bad=bad||(s.name+': only '+s.free+' free in smbfoods, '+s.qty+' entered.');}items.push([+k,s.qty]);txt.push(s.qty+' '+s.uom+' × '+s.name);});
               if(bad||!items.length){show('Check the quantities',bad||'Every quantity is 0: there is nothing to bring.','',false,function(){});$('dok').hidden=true;return;}
-              show('Bring from smbfoods to SMBF?','From smbfoods:\n'+txt.join('\n')+'\n\nThis posts one invoice in smbfoods and one bill in SMBF.','Yes, bring them',false,function(){
-                rpc('ir.actions.server','run',[[+$('xtra').getAttribute('data-ra')]],{context:{smb_bring:items,smb_move:[],allowed_company_ids:[3,1]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dok').hidden=true;$('dno').textContent='Close';run=null;}).catch(fail);});});}
+              plan(+$('xtra').getAttribute('data-ra'),items,function(extra){show('Bring from smbfoods to SMBF?','From smbfoods:\n'+txt.join('\n')+extra+'\n\nThis posts one invoice in smbfoods and one bill in SMBF.','Yes, bring them',false,function(){
+                rpc('ir.actions.server','run',[[+$('xtra').getAttribute('data-ra')]],{context:{smb_bring:items,smb_move:[],smb_gather:1,allowed_company_ids:[3,1]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dok').hidden=true;$('dno').textContent='Close';run=null;}).catch(fail);});});});}
         })();
       </script>
     </body>
