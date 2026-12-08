@@ -41,6 +41,10 @@
         .own{background:#fff8ec;border:1px solid #e6c98a;border-radius:10px;padding:14px 16px;margin-bottom:14px}
         .oh{font-weight:700;color:#6b4a00;margin-bottom:6px}.bq{width:84px;padding:3px 6px;border:1px solid #c9b07a;border-radius:6px;font-weight:700;text-align:right;background:#fff}.own li{margin-bottom:4px}.own ul{margin:0 0 10px;padding-left:18px}
         .btn{background:#123d36;color:#fff;border:0;border-radius:8px;padding:11px 16px;font:inherit;font-weight:700}
+        .own.xt{background:#f4f8f7;border-color:#cfd8d5}.own.xt .oh{color:#123d36}
+        .xq{display:block;width:100%;max-width:420px;padding:9px 10px;border:1px solid #cfd8d5;border-radius:8px;font:inherit;background:#fff}
+        .own ul.xres{list-style:none;padding:0;margin:6px 0 10px;max-width:640px}.xres li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid #e3e9e7}
+        .xres .fr{color:#5d6f6a;font-size:13px;white-space:nowrap}.xbt{border:1px solid #123d36;background:#fff;color:#123d36;border-radius:7px;padding:3px 10px;font:inherit;font-size:13px;font-weight:700}.xbt[disabled]{opacity:.4}
         .btn.sec{background:#fff;color:#123d36;border:1px solid #cfd8d5}.btn[disabled]{opacity:.5}
         .mkbtn{border:1px solid #123d36;background:#fff;color:#123d36;border-radius:7px;padding:6px 10px;font:inherit;font-size:14px;font-weight:700}
         /* 30 Nov 2026: two company buttons on one row are stacked, so the last column stays narrow and nothing is cut off */
@@ -133,6 +137,16 @@
             <div class="st" style="margin-bottom:8px">The quantities are what is needed. Change one to bring more, up to what is available; 0 leaves that line out.</div>
             <button type="button" class="btn" id="bringbtn" t-out="'Bring from smbfoods' if (bring or cbring) else 'Move to production stock'"/>
             <div class="st"><t t-if="bring or cbring">One transfer for everything from smbfoods: purchase order, receipt and bill in SMBF; sales order, delivery and invoice in smbfoods. </t><t t-if="cmove">Stock a company already holds in its other warehouse is moved to its own production stock by an internal transfer, with no invoice.</t><t t-if="el3 or el1"> Quantities in an open manufacturing entry (not yet created) are counted.</t></div>
+          </div>
+          <!-- 8 Dec 2026 (owner): "enter in anything else I need to bring from smbfoods to SMBF that is not necessarily a need
+               in the Prepare section" - search any stocked product, set a quantity, same Route A action (smb_bring). -->
+          <div t-if="owner and ra" class="own xt" id="xtra" t-att-data-ra="ra">
+            <div class="oh">Bring something else from smbfoods</div>
+            <div class="st" style="margin-bottom:8px">For anything not listed on this page, for example labels or packaging. Search a product, add it and set the quantity.</div>
+            <input type="search" id="xq" class="xq" placeholder="Product name or reference" autocomplete="off"/>
+            <ul id="xres" class="xres"></ul>
+            <ul id="xsel"></ul>
+            <button type="button" class="btn" id="xbtn" hidden="hidden">Bring from smbfoods</button>
           </div>
           <div class="chips">
             <button type="button" class="chip on" data-f="all">All</button>
@@ -228,6 +242,28 @@
             var msg=(items.length?'From smbfoods:\n'+txt.join('\n')+'\n\nThis posts one invoice in smbfoods and one bill in SMBF.':'')+(items.length&amp;&amp;moves.length?'\n\n':'')+(moves.length?'Inside the same company, to its production stock (no invoice):\n'+mtxt.join('\n'):'');
             show(items.length?'Bring from smbfoods to SMBF?':'Move to the production stock?',msg,items.length?'Yes, bring them':'Yes, move them',false,function(){
               rpc('ir.actions.server','run',[[+own.getAttribute('data-ra')]],{context:{smb_bring:items,smb_move:moves,allowed_company_ids:[3,1]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dok').hidden=true;$('dno').textContent='Close';run=null;}).catch(fail);});});}
+
+          // 8 Dec 2026 (owner): "Bring something else from smbfoods" - any stocked product, by search; same action as above
+          var xq=$('xq');if(xq){var xs={},xt=null,r3=function(n){return Math.round(n*1000)/1000;};
+            function el(t,c,x){var e=document.createElement(t);if(c){e.className=c;}if(x!==undefined){e.textContent=x;}return e;}
+            function xdraw(){var ul=$('xsel'),n=0;ul.innerHTML='';Object.keys(xs).forEach(function(k){var s=xs[k],li=el('li'),i=el('input','bq'),x=el('button','xbt','Remove');n++;
+                i.type='number';i.step='any';i.min='0';i.max=s.free;i.value=s.qty;i.setAttribute('inputmode','decimal');i.addEventListener('input',function(){s.qty=parseFloat(i.value)||0;});
+                x.type='button';x.addEventListener('click',function(){delete xs[k];xdraw();xfind();});
+                li.appendChild(i);li.appendChild(document.createTextNode(' '+s.uom+' × '+s.name+' (smbfoods has '+s.free+' free) '));li.appendChild(x);ul.appendChild(li);});
+              $('xbtn').hidden=!n;}
+            function xfind(){var q=xq.value.trim(),ul=$('xres');if(q.length&lt;2){ul.innerHTML='';return;}
+              rpc('product.product','search_read',[['&amp;',['is_storable','=',true],'|',['default_code','ilike',q],['name','ilike',q]]],{fields:['display_name','free_qty','uom_id'],limit:12,context:{allowed_company_ids:[1]}}).then(function(rs){
+                if(xq.value.trim()!==q){return;}ul.innerHTML='';if(!rs.length){ul.appendChild(el('li','',"No stocked product matches."));return;}
+                rs.forEach(function(p){var free=r3(Math.max(0,p.free_qty)),uom=p.uom_id?p.uom_id[1]:'',li=el('li'),a=el('span','',p.display_name),b=el('span'),f=el('span','fr',free+' '+uom+' free in smbfoods '),add=el('button','xbt',xs[p.id]?'Added':'Add');
+                  add.type='button';add.disabled=!!xs[p.id]||free&lt;=0;add.addEventListener('click',function(){xs[p.id]={name:p.display_name,free:free,uom:uom,qty:Math.min(1,free)};xq.value='';ul.innerHTML='';xdraw();});
+                  b.appendChild(f);b.appendChild(add);li.appendChild(a);li.appendChild(b);ul.appendChild(li);});
+              }).catch(function(e){ul.innerHTML='';ul.appendChild(el('li','err',e.message));});}
+            xq.addEventListener('input',function(){clearTimeout(xt);xt=setTimeout(xfind,300);});
+            $('xbtn').addEventListener('click',function(){var items=[],txt=[],bad='';
+              Object.keys(xs).forEach(function(k){var s=xs[k];if(s.qty&lt;=0){return;}if(s.qty>s.free+0.0005){bad=bad||(s.name+': only '+s.free+' free in smbfoods, '+s.qty+' entered.');}items.push([+k,s.qty]);txt.push(s.qty+' '+s.uom+' × '+s.name);});
+              if(bad||!items.length){show('Check the quantities',bad||'Every quantity is 0: there is nothing to bring.','',false,function(){});$('dok').hidden=true;return;}
+              show('Bring from smbfoods to SMBF?','From smbfoods:\n'+txt.join('\n')+'\n\nThis posts one invoice in smbfoods and one bill in SMBF.','Yes, bring them',false,function(){
+                rpc('ir.actions.server','run',[[+$('xtra').getAttribute('data-ra')]],{context:{smb_bring:items,smb_move:[],allowed_company_ids:[3,1]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dok').hidden=true;$('dno').textContent='Close';run=null;}).catch(fail);});});}
         })();
       </script>
     </body>
