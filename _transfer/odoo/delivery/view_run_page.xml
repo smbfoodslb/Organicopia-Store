@@ -131,10 +131,12 @@
                   <div t-elif="en and en.x_state == 'rejected'" class="st no">Cash not collected<t t-if="len(st.get('cash')) &gt; 1"> for <t t-out="c['order']"/></t></div>
                 </t>
                 <t t-set="pe" t-value="paidmap.get(-sl[0].x_picking) if pu and sl[0].x_picking &lt; 0 else False"/>
-                <div t-if="pu and st.get('pay') and not locked" class="payb">
-                  <label>You pay here ($)</label>
-                  <input type="number" inputmode="decimal" min="0" step="0.01" class="payin" t-att-value="'%.2f' % (pe.x_input if pe and pe.x_state != 'rejected' else st['pay'])"/>
-                  <div class="pn">Pay from the cash you collected on this run. If you pay a different amount, change it before you tap Picked up. It comes off the cash you hand over.</div>
+                <!-- 8 Dec 2026 (owner): the box shows on every pick-up stop, also when no amount was planned (cost not known
+                     in advance): empty then, the driver types what he paid; left empty or 0 = nothing paid -->
+                <div t-if="pu and not locked" class="payb">
+                  <label t-out="'You pay here ($)' if st.get('pay') else 'Did you pay here? Enter the amount ($)'"/>
+                  <input type="number" inputmode="decimal" min="0" step="0.01" class="payin" t-att-placeholder="None if st.get('pay') else '0.00'" t-att-value="('%.2f' % pe.x_input) if (pe and pe.x_state != 'rejected') else (('%.2f' % st['pay']) if st.get('pay') else None)"/>
+                  <div class="pn"><t t-if="st.get('pay')">Pay from the cash you collected on this run. If you pay a different amount, change it before you tap Picked up. It comes off the cash you hand over.</t><t t-else="">If you pay for what you pick up, type the amount before you tap Picked up. It comes off the cash you hand over. Leave it empty if you paid nothing.</t></div>
                 </div>
                 <div t-if="pe and pe.x_state in ('review', 'confirmed')" class="st ok">Paid here: $<t t-out="'%.2f' % pe.x_input"/></div>
                 <t t-if="not locked">
@@ -309,7 +311,7 @@
             var wh = 0;
             if (ok) { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { if (d.getAttribute('data-m') === 'cash') { cash.push('$' + (parseFloat(d.querySelector('input').value) || 0).toFixed(2)); } else { wh += 1; } }); }
             if (cash.length) { lines.push('Cash received: ' + cash.join(' + ')); }
-            var pin = box.querySelector('.payin'); if (ok &amp;&amp; pin) { lines.push('You paid: $' + (parseFloat(pin.value) || 0).toFixed(2)); }
+            var pin = box.querySelector('.payin'); if (ok &amp;&amp; pin) { var pv = parseFloat(pin.value) || 0; lines.push(pv > 0 ? 'You paid: $' + pv.toFixed(2) : 'You paid: nothing'); }
             if (wh) { lines.push('Pays by Whish: nothing collected'); }
             if (!ok) { lines.push(note ? 'Reason: ' + note : 'No reason written'); }
             var q = document.getElementById('askq'), y = document.getElementById('asky');
