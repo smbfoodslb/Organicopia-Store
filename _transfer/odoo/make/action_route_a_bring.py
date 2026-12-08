@@ -95,7 +95,13 @@ if items:
         for mv in pick.move_ids:
             if mv.quantity < mv.product_uom_qty - 0.0001:
                 # not where Odoo looked: take it from the smbfoods location that holds it
-                quant = Quant.search([('product_id', '=', mv.product_id.id), ('company_id', '=', 1), ('location_id.usage', '=', 'internal'), ('quantity', '>', 0)], order='quantity desc', limit=1)
+                # 8 Dec 2026: the location with the most FREE stock (was: the most stock, which could be all reserved)
+                qs = Quant.search([('product_id', '=', mv.product_id.id), ('company_id', '=', 1), ('location_id.usage', '=', 'internal'), ('quantity', '>', 0)])
+                free = {}
+                for q in qs:
+                    free[q.location_id.id] = free.get(q.location_id.id, 0.0) + q.quantity - q.reserved_quantity
+                best = sorted(free.items(), key=lambda kv: kv[1], reverse=True)[:1]
+                quant = qs.filtered(lambda q: q.location_id.id == best[0][0])[:1] if best else qs[:0]
                 if quant:
                     mv.move_line_ids.unlink()
                     mv.write({'location_id': quant.location_id.id})
