@@ -1,0 +1,6 @@
+<data>
+  <!-- Sales lists (quotations and orders): column "Delivered" = when the first delivery was validated (SMB, 8 Dec 2026). -->
+  <xpath expr="//field[@name='x_ready_at']" position="after">
+    <field name="effective_date" string="Delivered" widget="datetime" optional="show" width="115px"/>
+  </xpath>
+</data>
