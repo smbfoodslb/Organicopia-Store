@@ -252,7 +252,7 @@
                 li.appendChild(i);li.appendChild(document.createTextNode(' '+s.uom+' × '+s.name+' (smbfoods has '+s.free+' free) '));li.appendChild(x);ul.appendChild(li);});
               $('xbtn').hidden=!n;}
             function xfind(){var q=xq.value.trim(),ul=$('xres');if(q.length&lt;2){ul.innerHTML='';return;}
-              rpc('product.product','search_read',[['&amp;',['is_storable','=',true],'|',['default_code','ilike',q],['name','ilike',q]]],{fields:['display_name','free_qty','uom_id'],limit:12,context:{allowed_company_ids:[1]}}).then(function(rs){
+              rpc('product.product','search_read',[['&amp;',['is_storable','=',true],'|',['default_code','ilike',q],['name','ilike',q]]],{fields:['display_name','free_qty','uom_id'],limit:60,context:{allowed_company_ids:[1]}}).then(function(rs){rs.sort(function(a,b){return (b.free_qty&gt;0)-(a.free_qty&gt;0);});rs=rs.slice(0,12);
                 if(xq.value.trim()!==q){return;}ul.innerHTML='';if(!rs.length){ul.appendChild(el('li','',"No stocked product matches."));return;}
                 rs.forEach(function(p){var free=r3(Math.max(0,p.free_qty)),uom=p.uom_id?p.uom_id[1]:'',li=el('li'),a=el('span','',p.display_name),b=el('span'),f=el('span','fr',free+' '+uom+' free in smbfoods '),add=el('button','xbt',xs[p.id]?'Added':'Add');
                   add.type='button';add.disabled=!!xs[p.id]||free&lt;=0;add.addEventListener('click',function(){xs[p.id]={name:p.display_name,free:free,uom:uom,qty:Math.min(1,free)};xq.value='';ul.innerHTML='';xdraw();});

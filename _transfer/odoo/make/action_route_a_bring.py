@@ -71,6 +71,12 @@ if items:
         spare = p.with_context(allowed_company_ids=[1]).free_qty
         if spare < qty - 0.0001:
             raise UserError('%s: smbfoods has only %g free, %g asked.' % (p.display_name, spare, qty))
+        if p.tracking != 'none':
+            # 8 Dec 2026: stock of a lot-tracked product that carries no lot number cannot be delivered; say so before anything is created
+            lq = env['stock.quant'].sudo().search([('product_id', '=', pid), ('company_id', '=', 1), ('location_id.usage', '=', 'internal'), ('quantity', '>', 0)])
+            lotted = sum([q.quantity - q.reserved_quantity for q in lq if q.lot_id])
+            if lotted < qty - 0.0001:
+                raise UserError('%s is tracked by lot, but smbfoods holds only %g of it with a lot number (%g without one). Give that stock a lot number in smbfoods first, then bring it.' % (p.display_name, max(0, lotted), sum([q.quantity for q in lq if not q.lot_id])))
         lines.append((0, 0, {'product_id': p.id, 'name': p.display_name, 'product_qty': qty, 'price_unit': p.with_company(C1).standard_price, 'tax_ids': [(6, 0, [69])], 'date_planned': now}))
     ctx3 = dict(env.context, allowed_company_ids=[3, 1])
     ctx1 = dict(env.context, allowed_company_ids=[1, 3])
