@@ -8,7 +8,7 @@
   var CTX = { allowed_company_ids: [3, 1] };
   var FINISH = 1400, SEND = 1401, UTIL = 1439;
   var TOPS = {};
-  var S = { start: { mode: 'shop', first: null, lat: null, lng: null, pick: false, marker: null }, end: { mode: 'shop', last: null, lat: null, lng: null, pick: false, marker: null }, stops: [], route: null, run: null, key: '', actions: {}, pinFor: null, map: null, line: null, busy: false, msg: '', err: '' };
+  var S = { start: { mode: 'shop', first: null, lat: null, lng: null, pick: false, marker: null }, end: { mode: 'shop', last: null, lat: null, lng: null, pick: false, marker: null }, stops: [], route: null, run: null, key: '', actions: {}, pinFor: null, map: null, line: null, busy: false, readyOnly: (function () { try { return localStorage.getItem('smbReadyOnly') === '1'; } catch (e) { return false; } })(), msg: '', err: '' };
   var el = document.getElementById('planner');
 
   function rpc(model, method, args, kwargs) {
@@ -25,6 +25,10 @@
   /* the delivery's scheduled day in Beirut, as Odoo shows it (scheduled_date is stored in UTC) */
   function bday(dt) { if (!dt) { return ''; } try { return new Date(dt.replace(' ', 'T') + 'Z').toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' }); } catch (e) { return dt.slice(0, 10); } }
   function nice(d) { if (!d) { return ''; } var x = new Date(d + 'T12:00:00Z'); return x.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' }); }
+  /* 8 Dec 2026 (owner): staff mark an order Ready on the tablet (sale.order x_ready_at). The stop shows "Ready 10:42";
+     "Show ready orders only" hides (and unticks) the orders not marked yet, so a run is built from what is packed now. */
+  function readyAt(dt) { try { var d = new Date(dt.replace(' ', 'T') + 'Z'), day = bday(dt); return (day !== today() ? nice(day) + ' ' : '') + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Beirut' }); } catch (e) { return ''; } }
+  function hid(s) { return !!S.readyOnly && !s.pick && !s.virtual && !s.inRun && !s.packed; }
   function pickDay() { var el = document.getElementById('day'); return (el && el.value) || (S.run && S.run.x_date) || today(); }
   /* ticked by default when the delivery's date in Odoo is the day chosen at the top, or earlier (late) - owner, 29 Nov 2026 */
   function autoTick(day) { S.stops.forEach(function (s) { if (!s.pick) { s.on = s.dflt && !!s.sched && s.sched <= day; } }); }
@@ -85,7 +89,7 @@
       /* where the run starts (owner, 30 Nov 2026): at the shop, at a first delivery and then the shop, or at another place */
       if (S.run && S.run.x_start) { S.start.mode = S.run.x_start; if (S.run.x_start === 'other') { S.start.lat = S.run.x_start_lat; S.start.lng = S.run.x_start_lng; } if (S.run.x_start === 'first') { try { S.start.first = JSON.parse(S.run.x_stop_order || '[]')[0].picking; } catch (e) { S.start.mode = 'shop'; } } }
       if (!picks.length) { return []; }
-      return rpc('sale.order', 'read', [picks.map(function (p) { return p.sale_id[0]; })], { fields: ['name', 'carrier_id', 'invoice_status', 'amount_total', 'website_id', 'x_delivered_by', 'pricelist_id', 'x_flypost_handed', 'x_collect', 'x_amount_open', 'x_collect_amount'] }).then(function (orders) {
+      return rpc('sale.order', 'read', [picks.map(function (p) { return p.sale_id[0]; })], { fields: ['name', 'carrier_id', 'invoice_status', 'amount_total', 'website_id', 'x_delivered_by', 'pricelist_id', 'x_flypost_handed', 'x_collect', 'x_amount_open', 'x_collect_amount', 'x_ready_at'] }).then(function (orders) {
         var om = {}; orders.forEach(function (o) { om[o.id] = o; });
         picks = picks.filter(function (p) { var o = om[p.sale_id[0]]; return o && !(o.carrier_id && o.carrier_id[0] === PICKUP_CARRIER) && o.x_delivered_by !== 'flypost_pickup' && o.x_delivered_by !== 'pickup' && !(o.x_delivered_by === 'flypost' && o.x_flypost_handed) && p.partner_id; });
         /* One order = one delivery for the driver, even when Odoo prepares it from two warehouses (two transfers).
@@ -119,7 +123,7 @@
               addr: [c.street, c.street2, c.city, c.state_id && c.state_id[1]].filter(Boolean).join(', '),
               town: [c.city, c.state_id && c.state_id[1].replace(/\s*\([A-Z]+\)$/, '')].filter(Boolean).join(', '), hasTown: !!c.city,
               link: c.x_map_link || '', company: p.company_id ? p.company_id[1] : '', site: o.website_id ? o.website_id[1] : '',
-              ready: allReady, invoiced: o.invoice_status === 'invoiced',
+              ready: allReady, packed: o.x_ready_at || '', invoiced: o.invoice_status === 'invoiced',
               lat: has ? c.partner_latitude : null, lng: has ? c.partner_longitude : null, pin: has ? 'saved' : 'none',
               other: other && (!S.run || other.id !== S.run.id) ? 'Run ' + other.id : '',
               sched: bday(p.scheduled_date), dflt: allReady && o.invoice_status === 'invoiced' && !other,
@@ -468,13 +472,17 @@
     if (S.err) { h += '<div class="err">' + esc(S.err) + '</div>'; }
     if (S.msg) { h += '<div class="msg">' + esc(S.msg) + '</div>'; }
     if (S.pinFor) { h += '<div class="msg">Click the place on the map for <b>' + esc(byId(S.pinFor).name) + '</b>. <button class="small" data-a="nopin">Cancel</button></div>'; }
-    h += '<h2>Stops (' + ticked().length + ' of ' + S.stops.length + ' ticked)</h2>';
+    S.stops.forEach(function (s) { if (s.on && hid(s)) { s.on = false; } });
+    var nHid = S.stops.filter(hid).length;
+    h += '<h2>Stops (' + ticked().length + ' of ' + (S.stops.length - nHid) + ' ticked)</h2>';
+    h += '<label class="leg" style="display:block;margin:0 0 9px;cursor:pointer"><input type="checkbox" data-a="readyonly"' + (S.readyOnly ? ' checked' : '') + '> Show ready orders only' + (nHid ? ' · ' + nHid + ' not ready ' + (nHid === 1 ? 'order' : 'orders') + ' hidden' : '') + '</label>';
     h += '<div class="box" style="margin-bottom:9px"><b>Add a pick-up stop</b> <span class="leg">(no delivery: returns to collect, something to fetch)</span><div style="display:flex;gap:6px;margin-top:6px"><input id="pickq" type="text" placeholder="Customer name" value="' + esc(S.pickq || '') + '" style="flex:1;padding:6px;border:1px solid #b9c9c5;border-radius:6px;font:inherit"><button class="small" data-a="picksearch" style="margin:0">Search</button></div>' +
       (S.pickRes && S.pickRes.length ? '<div style="margin-top:6px">' + S.pickRes.map(function (r) { return '<button class="small" data-a="pickadd" data-id="' + r.id + '">' + esc(r.display_name.replace(/\n[\s\S]*/, '')) + (r.city ? ' · ' + esc(r.city) : '') + '</button>'; }).join('') + '</div>' : '') + '</div>';
     if (!S.stops.length) { h += '<div class="box">No open deliveries.</div>'; }
+    else if (nHid === S.stops.length) { h += '<div class="box">No order is marked Ready yet.</div>'; }
     /* Orders that are one stop are drawn together in one box, so the list shows stops, not orders (owner, 24 Nov 2026). */
     var drawn = {}, boxes = [];
-    S.stops.forEach(function (s) { if (drawn[s.id]) { return; } var m = s.on && !s.fly ? members(s.g) : [s]; if (m.indexOf(s) < 0) { m = [s]; } m.forEach(function (x) { drawn[x.id] = 1; }); boxes.push(m); });
+    S.stops.forEach(function (s) { if (drawn[s.id]) { return; } var m = s.on && !s.fly ? members(s.g) : [s]; if (m.indexOf(s) < 0) { m = [s]; } m.forEach(function (x) { drawn[x.id] = 1; }); if (!hid(s)) { boxes.push(m); } });
     /* 4 Dec 2026 (owner): a heading wherever the scheduled date changes, so the list reads day by day */
     var lastDay = null, runDay = pickDay();
     var dayKey = function (x) { return x.pick ? (S.run ? 'In this run' : 'Pick-up stops') : x.inRun ? 'In this run' : !x.sched ? 'No date' : nice(x.sched) + (x.sched < runDay ? ' · late' : x.sched === runDay ? ' · the run\'s day' : ''); };
@@ -500,7 +508,7 @@
       }
       h += '<div class="stop' + (s.on ? '' : ' off') + '"><div class="top"><input type="checkbox" data-a="tick" data-id="' + s.id + '"' + (s.on ? ' checked' : '') + '><div class="grow"><b>' + esc(s.name) + '</b> · ' + esc(s.order) + ' · $' + money(s.total) +
         '<div class="addr">' + esc(s.addr || 'No address') + (s.phone ? ' · ' + esc(s.phone) : '') + '</div>' +
-        '<span class="tag ' + (s.ready ? 'ok">Ready' : 'warn">Not ready') + '</span>' + (s.sched ? '<span class="tag' + (s.sched < pickDay() ? ' bad">Late · was due ' : s.sched === pickDay() ? ' ok">Due ' : ' bad">Due ' /* 2 Dec 2026 (owner): a date that is not the run's day is red, only the run's own day is green */) + esc(nice(s.sched)) + '</span>' : '') + (s.more && s.more.length ? '<span class="tag">' + (s.more.length + 1) + ' warehouses, one delivery</span>' : '') + '<span class="tag ' + (s.invoiced ? 'ok">Invoiced' : 'warn">Not invoiced') + '</span><span class="tag">' + esc(s.company) + '</span>' + payTag(s) +
+        '<span class="tag ' + (s.packed ? 'ok">Ready ' + esc(readyAt(s.packed)) : 'warn">Not ready') + '</span>' + (s.ready ? '' : '<span class="tag warn">Waiting for stock</span>') + (s.sched ? '<span class="tag' + (s.sched < pickDay() ? ' bad">Late · was due ' : s.sched === pickDay() ? ' ok">Due ' : ' bad">Due ' /* 2 Dec 2026 (owner): a date that is not the run's day is red, only the run's own day is green */) + esc(nice(s.sched)) + '</span>' : '') + (s.more && s.more.length ? '<span class="tag">' + (s.more.length + 1) + ' warehouses, one delivery</span>' : '') + '<span class="tag ' + (s.invoiced ? 'ok">Invoiced' : 'warn">Not invoiced') + '</span><span class="tag">' + esc(s.company) + '</span>' + payTag(s) +
         (s.other ? '<span class="tag warn">In ' + esc(s.other) + '</span>' : '') +
         (function () { var m = s.on && !s.fly ? members(s.g) : []; return m.length > 1 ? '<span class="tag ok">One stop with ' + esc(m.filter(function (o) { return o !== s; }).map(function (o) { return (o.name === s.name ? '' : o.name + ' ') + o.order; }).join(', ')) + '</span>' : ''; })() +
         (s.fly ? '<span class="tag bad">FlyPost</span><br>' : '<span class="tag ' + (s.pin === 'saved' ? 'ok">Pin saved' : s.pin === 'approx' ? 'warn">Pin is a guess' : 'bad">No location') + '</span><br>') +
@@ -553,6 +561,7 @@
   function onClick(e) {
     var t = e.target.closest('[data-a]'); if (!t) { return; }
     var a = t.getAttribute('data-a'), id = parseInt(t.getAttribute('data-id'), 10), s = byId(id);
+    if (a === 'readyonly') { S.readyOnly = t.checked; try { localStorage.setItem('smbReadyOnly', S.readyOnly ? '1' : '0'); } catch (e2) { } if (S.stops.some(function (o) { return o.on && hid(o); })) { S.route = null; S.saved = null; drawLine(null); } return render(); }
     if (a === 'tick') { s.on = t.checked; S.route = null; S.saved = null; drawLine(null); render(); }
     else if (a === 'pin') { S.pinFor = id; S.msg = ''; S.err = ''; render(); }
     else if (a === 'nopin') { S.pinFor = null; render(); }

@@ -1,0 +1,6 @@
+<data>
+  <!-- Sales lists (quotations and orders): column "Ready" = when staff marked the order Ready (SMB, 8 Dec 2026). -->
+  <xpath expr="//field[@name='partner_id']" position="after">
+    <field name="x_ready_at" string="Ready" widget="datetime" optional="show" decoration-success="x_ready_at"/>
+  </xpath>
+</data>
