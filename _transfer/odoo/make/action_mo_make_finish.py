@@ -26,9 +26,10 @@ made = []
 for mo in mos:
     if mo.state in ('done', 'cancel'):
         raise UserError('%s is already %s.' % (mo.name, 'done' if mo.state == 'done' else 'cancelled'))
-    # nothing is made out of nothing: an order with no bill of materials or no component is refused
-    if not mo.bom_id or not mo.move_raw_ids:
-        raise UserError('%s has no bill of materials in %s, so it cannot be made here.' % (mo.product_id.display_name, mo.company_id.name))
+    # nothing is made out of nothing: an order with no component (the product has no bill of materials in that company
+    # and none was typed on the order) is refused
+    if not mo.move_raw_ids:
+        raise UserError('%s has no components: it has no bill of materials in %s, so it cannot be made here.' % (mo.product_id.display_name, mo.company_id.name))
     need = {}
     own = {}
     for m in mo.move_raw_ids:
