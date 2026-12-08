@@ -1,7 +1,7 @@
 # "Create and confirm" on an entry of several manufacturing orders (owner, 29 Nov 2026). One confirmed MO per line,
 # with the product's bill of materials, in the entry's company (SMBF: operation type 77, smbfoods: 55). On the shop
-# tablet (uid 33) Melissa's PIN must have been accepted on the entry (automation on x_pin) and "Produced by" and the
-# signature are required; they go on every order. Missing components are warned about on the form before this runs.
+# tablet (uid 33) Melissa's PIN must have been accepted on the entry (automation on x_pin); "Produced by" (Melissa when
+# left empty) goes on every order. The signature is no longer asked (8 Dec 2026). Missing components are warned about on the form before this runs.
 SHOP_UID = 33
 MELISSA = 5
 PT = {3: 77, 1: 55}
@@ -18,8 +18,9 @@ for b in records:
     if env.uid == SHOP_UID:
         if not b.x_pin_ok:
             raise UserError("Only Melissa can start manufacturing orders. Enter her PIN in \"Melissa's PIN\" and save.")
-        if not b.x_employee_id or not b.x_signature:
-            raise UserError('"Produced by" and the signature are needed.')
+        # 8 Dec 2026 (owner, fewer steps): the signature is no longer asked; "Produced by" falls back to Melissa
+        if not b.x_employee_id:
+            b.sudo().write({'x_employee_id': MELISSA})
         pin = env['hr.employee'].sudo().browse(MELISSA).pin
     co = b.x_company_id.id or 3
     pt = env['stock.picking.type'].browse(PT[co])

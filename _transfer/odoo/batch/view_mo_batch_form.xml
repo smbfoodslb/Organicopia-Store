@@ -1,8 +1,8 @@
 <form string="Manufacturing orders for several products">
   <!-- Several manufacturing orders in one entry (SMB, 29 Nov 2026): one confirmed MO per line
-       (action_mo_batch.py); "Create and produce all" also finishes them (30 Nov 2026), offered only when no component is missing. Missing components for all lines together are listed in red and the button asks first. -->
+       (action_mo_batch.py); "Make and finish all" (was "Create and produce all") also finishes them (30 Nov 2026), offered only when no component is missing. Missing components for all lines together are listed in red and the button asks first. -->
   <header>
-    <button name="__MO_ACT__" type="action" string="Create and produce all" class="oe_highlight" context="{'smb_produce': 1}" invisible="x_state == 'done' or x_short"
+    <button name="__MO_ACT__" type="action" string="Make and finish all" class="oe_highlight" context="{'smb_produce': 1}" invisible="x_state == 'done' or x_short"
             confirm="Create these manufacturing orders and produce them all now? The components are taken from stock and the products are added to stock."/>
     <button name="__MO_ACT__" type="action" string="Create and confirm" invisible="x_state == 'done' or x_short"/>
     <button name="__MO_ACT__" type="action" string="Create and confirm" class="oe_highlight" invisible="x_state == 'done' or not x_short"
@@ -24,8 +24,9 @@
         <field name="x_pin_ok" invisible="1"/>
       </group>
       <group>
-        <field name="x_employee_id" string="Produced by" required="x_state != 'done' and uid == 33" readonly="x_state == 'done'" options="{'no_create': True, 'no_open': True}"/>
-        <field name="x_signature" widget="signature" required="x_state != 'done' and uid == 33" readonly="x_state == 'done'"/>
+        <!-- 8 Dec 2026 (owner, fewer steps): no signature any more (an older entry still shows its own); "Produced by" is filled with Melissa when her PIN is accepted -->
+        <field name="x_employee_id" string="Produced by" readonly="x_state == 'done'" options="{'no_create': True, 'no_open': True}"/>
+        <field name="x_signature" widget="signature" readonly="1" invisible="not x_signature"/>
       </group>
     </group>
     <field name="x_line_ids" readonly="x_state == 'done'">

@@ -8,4 +8,8 @@ for b in records:
     pin = env['hr.employee'].sudo().browse(MELISSA).pin
     if not pin or typed != pin:
         raise UserError("That is not Melissa's PIN.")
-    b.sudo().write({'x_pin': False, 'x_pin_ok': True})
+    # 8 Dec 2026 (owner, fewer steps): "Produced by" is filled with Melissa when left empty
+    vals = {'x_pin': False, 'x_pin_ok': True}
+    if not b.x_employee_id:
+        vals['x_employee_id'] = MELISSA
+    b.sudo().write(vals)

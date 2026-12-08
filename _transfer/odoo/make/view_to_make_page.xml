@@ -189,7 +189,8 @@
           <div class="foot">Tap a product to see the orders behind it. "To make / get" is worked out per company: smbfoods orders use smbfoods stock only; SMBF orders use SMBF stock plus what smbfoods can spare; what is already being made is taken off. "Awaiting" is not counted until the order is confirmed.</div>
         </t>
       </div>
-      <div class="ov" id="ov" hidden="hidden"><div class="dlg">
+      <!-- 8 Dec 2026 (owner, fewer steps): "Make and finish now" creates the order and produces it in one step (action_mo_make_finish.py) -->
+      <div class="ov" id="ov" hidden="hidden" t-att-data-mf="E['ir.actions.server'].sudo().search([('name', '=', 'Manufacturing order: make and finish')], limit=1).id or ''"><div class="dlg">
         <div class="dt" id="dt"/>
         <div id="dmo">
           <label>Quantity to make<input type="number" id="dq" min="0" step="any"/></label>
@@ -199,6 +200,7 @@
         <div id="dca" hidden="hidden"><label>Company<select id="dc2"><option value="3">SMBF</option><option value="1">smbfoods</option></select></label></div>
         <div class="dm" id="dm"/>
         <div class="err" id="derr" hidden="hidden"/>
+        <button type="button" class="btn" id="dok2" hidden="hidden">Make and finish now</button>
         <button type="button" class="btn" id="dok"/>
         <button type="button" class="btn sec" id="dno">Go back</button>
       </div></div>
@@ -211,9 +213,9 @@
             var r=e.target.closest?e.target.closest('tr.p'):null;if(r){r.nextElementSibling.hidden=!r.nextElementSibling.hidden;}});
           function rpc(model,method,args,kwargs){return fetch('/web/dataset/call_kw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',method:'call',params:{model:model,method:method,args:args,kwargs:kwargs||{}}})}).then(function(r){return r.json();}).then(function(j){if(j.error){throw new Error((j.error.data&amp;&amp;j.error.data.message)||'It did not work.');}return j.result;});}
           var ov=document.getElementById('ov'),$=function(i){return document.getElementById(i);},run=null;
-          function show(title,msg,okText,mo,fn){$('dca').hidden=true;$('dt').textContent=title;$('dm').textContent=msg||'';$('dok').textContent=okText;$('dok').disabled=false;$('dok').hidden=false;$('dmo').hidden=!mo;$('derr').hidden=true;run=fn;ov.hidden=false;}
+          function show(title,msg,okText,mo,fn){$('dca').hidden=true;$('dok2').hidden=!(mo&amp;&amp;ov.getAttribute('data-mf'));$('dok2').disabled=false;$('dok').className=(mo&amp;&amp;ov.getAttribute('data-mf'))?'btn sec':'btn';$('dt').textContent=title;$('dm').textContent=msg||'';$('dok').textContent=okText;$('dok').disabled=false;$('dok').hidden=false;$('dmo').hidden=!mo;$('derr').hidden=true;run=fn;ov.hidden=false;}
           function fail(e){$('derr').textContent=e.message;$('derr').hidden=false;$('dok').disabled=false;}
-          function openMo(b){$('dq').value=b.getAttribute('data-need');$('dc').value=b.getAttribute('data-co');if($('dp')){$('dp').value='';}
+          var cur=null;function openMo(b){cur=b;$('dq').value=b.getAttribute('data-need');$('dc').value=b.getAttribute('data-co');if($('dp')){$('dp').value='';}
             var nt=b.getAttribute('data-note')||'';show('Make '+b.getAttribute('data-name'),nt?'Order note (copied onto the manufacturing order):\n'+nt:'','Create the manufacturing order',true,function(){var co=+$('dc').value,q=parseFloat($('dq').value)||0;if(q&lt;=0){fail(new Error('Enter a quantity.'));return;}
               var vals={product_id:+b.getAttribute('data-pid'),product_qty:q,company_id:co,picking_type_id:co===3?77:55};if($('dp')){vals.x_pin=$('dp').value;}if(nt){vals.x_order_note=nt;}
               rpc('mrp.production','create',[vals],{context:{allowed_company_ids:[co,co===3?1:3],default_company_id:co}}).then(function(id){location.href='/odoo/action-1319/'+id;}).catch(fail);});}
@@ -231,6 +233,10 @@
               by[co].forEach(function(b){var n=b.getAttribute('data-note');if(n){notes.push(b.getAttribute('data-name')+' - '+n.replace(/\n/g,'; '));}});
               rpc('x_mo_batch','create',[{x_company_id:co,x_note:notes.join('\n')||false,x_line_ids:by[co].map(function(b){return [0,0,{x_product_id:+b.getAttribute('data-pid'),x_qty:parseFloat(b.getAttribute('data-need'))}];})}],{context:{allowed_company_ids:[co,co===3?1:3]}}).then(function(id){location.href='/odoo/m-x_mo_batch/'+id;}).catch(fail);});
             $('dca').hidden=!both;list();});}
+          $('dok2').addEventListener('click',function(){var b=cur;if(!b){return;}var co=+$('dc').value,q=parseFloat($('dq').value)||0;$('derr').hidden=true;if(q&lt;=0){fail(new Error('Enter a quantity.'));return;}
+            var mk={product_id:+b.getAttribute('data-pid'),qty:q,company_id:co},nt=b.getAttribute('data-note')||'';if($('dp')){mk.pin=$('dp').value;}if(nt){mk.note=nt;}
+            $('dok2').disabled=true;$('dok').disabled=true;
+            rpc('ir.actions.server','run',[[+ov.getAttribute('data-mf')]],{context:{smb_make:mk,allowed_company_ids:[co,co===3?1:3]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dmo').hidden=true;$('dok').hidden=true;$('dok2').hidden=true;$('dno').textContent='Close';run=null;}).catch(function(e){fail(e);$('dok2').disabled=false;});});
           $('dno').addEventListener('click',function(){ov.hidden=true;if(run===null){location.reload();}});
           $('dok').addEventListener('click',function(){if(run){$('dok').disabled=true;$('derr').hidden=true;run();}});
           var bb=$('bringbtn');if(bb){bb.addEventListener('click',function(){var own=$('own'),items=[],moves=[],txt=[],mtxt=[],bad='';

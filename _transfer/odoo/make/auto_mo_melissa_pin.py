@@ -14,3 +14,6 @@ for mo in records:
     pin = env['hr.employee'].sudo().browse(MELISSA).pin
     if not pin or not typed or typed != pin:
         raise UserError("Only Melissa can start a manufacturing order. Enter her PIN in \"Melissa's PIN\" and try again.")
+    # 8 Dec 2026 (owner, fewer steps): her PIN was accepted, so "Produced by" is filled with her when left empty
+    if not mo.x_employee_id:
+        mo.sudo().write({'x_employee_id': MELISSA})
