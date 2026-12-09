@@ -12,7 +12,10 @@
     <div class="d-flex gap-3 flex-wrap mt-3">
       <button name="__CHECK__" type="action" string="Continue" class="btn btn-primary btn-lg" invisible="x_step != 'ask'"/>
       <button name="__CHECK__" type="action" string="Yes, clock me out" class="btn btn-danger btn-lg" invisible="x_step != 'confirm'"/>
-      <button name="__OPEN__" type="action" string="No, go back" class="btn btn-secondary btn-lg" invisible="x_step != 'confirm'"/>
+      <button name="__LATER__" type="action" string="No, go back" class="btn btn-secondary btn-lg" invisible="x_step != 'confirm'"/>
+      <button name="__EXP__" type="action" string="Add expense" class="btn btn-primary btn-lg" invisible="x_step != 'ledger'"/>
+      <button name="__VEH__" type="action" string="Vehicle use" class="btn btn-primary btn-lg" invisible="x_step != 'ledger'"/>
+      <button name="__CASH__" type="action" string="Cash received" class="btn btn-primary btn-lg" invisible="x_step != 'ledger'"/>
       <button name="__OPEN__" type="action" string="Done" class="btn btn-primary btn-lg" invisible="x_step != 'done'"/>
     </div>
   </sheet>
