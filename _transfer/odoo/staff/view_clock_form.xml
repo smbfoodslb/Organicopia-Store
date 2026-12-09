@@ -1,0 +1,19 @@
+<form string="Clock in / out" create="0" delete="0" duplicate="0">
+  <sheet>
+    <field name="x_step" invisible="1"/>
+    <div class="alert alert-info" role="alert" invisible="x_step != 'ask'">Choose your name, type your clock-in PIN and press Continue.</div>
+    <field name="x_message" nolabel="1" readonly="1" invisible="not x_message"/>
+    <group invisible="x_step != 'ask'">
+      <group>
+        <field name="x_who" widget="radio" required="x_step == 'ask'"/>
+        <field name="x_pin" password="True" string="Your PIN"/>
+      </group>
+    </group>
+    <div class="d-flex gap-3 flex-wrap mt-3">
+      <button name="__CHECK__" type="action" string="Continue" class="btn btn-primary btn-lg" invisible="x_step != 'ask'"/>
+      <button name="__CHECK__" type="action" string="Yes, clock me out" class="btn btn-danger btn-lg" invisible="x_step != 'confirm'"/>
+      <button name="__OPEN__" type="action" string="No, go back" class="btn btn-secondary btn-lg" invisible="x_step != 'confirm'"/>
+      <button name="__OPEN__" type="action" string="Done" class="btn btn-primary btn-lg" invisible="x_step != 'done'"/>
+    </div>
+  </sheet>
+</form>
