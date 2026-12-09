@@ -4,9 +4,11 @@
 # it also emails the weekly summary (smb_rw_preview: keeps the email text in the system
 # parameter smb.reorder.preview instead of sending). Only reads stock and writes the
 # x_rw_* fields on products: it never creates a purchase order.
+# Use a day = sales to customers + manufacturing use over the window, divided by the days the
+# product was actually in stock (at least smb.reorder.min_days), so a stock-out does not hide demand.
 ICP = env['ir.config_parameter'].sudo()
 WIN = int(ICP.get_param('smb.reorder.window_days', '90'))
-MINDAYS = int(ICP.get_param('smb.reorder.min_days', '14'))
+MINDAYS = int(ICP.get_param('smb.reorder.min_days', '30'))
 today = datetime.date.today()
 start = today - datetime.timedelta(days=WIN)
 allco = env['res.company'].sudo().search([])
@@ -86,8 +88,11 @@ for p in prods:
         vals['x_rw_cover_days'] = int(max(oh, 0.0) / daily)
         if not route:
             vals['x_rw_state'] = 'unset'
+        elif not lead and not alert:
+            # a route with no lead time and no warning level is not watched (made in-house: its ingredients are)
+            vals['x_rw_state'] = 'ok'
         else:
-            vals['x_rw_order_by'] = today + datetime.timedelta(days=max(min(cover - lead, 3650), -3650))
+            vals['x_rw_order_by'] = today + datetime.timedelta(days=max(min(cover - lead, 3650), 0))
             vals['x_rw_state'] = 'now' if cover <= lead else ('soon' if cover <= alert else 'ok')
             need = daily * (lead + route.x_cover_days) - total
             if need > 0:
@@ -97,7 +102,7 @@ for p in prods:
         rows.append((route.x_sequence, route.x_name, vals['x_rw_state'], vals['x_rw_order_by'], p.display_name, p.uom_id.name, oh, inc, daily * 30, vals['x_rw_cover_days'], vals['x_rw_suggest_qty']))
 
 if env.context.get('smb_rw_mail') or env.context.get('smb_rw_preview'):
-    rows.sort(key=lambda r: (r[0], r[1], r[3]))
+    rows.sort(key=lambda r: (r[0], r[1], r[3], r[9]))
     n_now = len([r for r in rows if r[2] == 'now'])
     n_soon = len(rows) - n_now
     unset = P.search_count([('x_rw_state', '=', 'unset')])
@@ -115,7 +120,7 @@ if env.context.get('smb_rw_mail') or env.context.get('smb_rw_preview'):
             for c, a in (('Product', 'left'), ('Order by', 'left'), ('In stock', 'right'), ('On the way', 'right'), ('Used a month', 'right'), ('Stock lasts', 'right'), ('Suggested order', 'right')):
                 h += '<th %s>%s</th>' % (td % a, c)
             h += '</tr>'
-        when = ('<b style="color:#b00020">Now</b> (was %s)' % r[3].strftime('%d %b')) if r[2] == 'now' else r[3].strftime('%d %b %Y')
+        when = ('<b style="color:#b00020">Now%s</b>' % (' - out of stock' if r[6] <= 0 else '')) if r[2] == 'now' else r[3].strftime('%d %b %Y')
         h += '<tr><td %s>%s</td><td %s>%s</td><td %s>%s %s</td><td %s>%s</td><td %s>%s</td><td %s>%s days</td><td %s>%s</td></tr>' % (
             td % 'left', r[4], td % 'left', when, td % 'right', num(r[6]), r[5], td % 'right', num(r[7]), td % 'right', num(r[8]), td % 'right', r[9], td % 'right', num(r[10]))
     if last is not None:
