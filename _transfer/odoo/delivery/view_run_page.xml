@@ -36,7 +36,9 @@
         .b{font:inherit;font-weight:600;padding:10px 14px;border-radius:8px;border:2px solid #123d36;background:#fff;color:#123d36;margin:0 8px 6px 0}
         .b.on.ok{background:#1d6b3f;border-color:#1d6b3f;color:#fff}.b.on.no{background:#9b1c1c;border-color:#9b1c1c;color:#fff}
         .b.no{border-color:#9b1c1c;color:#9b1c1c}
-        .why input{font:inherit;width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9c7c3;border-radius:8px;margin:4px 0 8px}
+        .why input,.why select{font:inherit;width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9c7c3;border-radius:8px;margin:4px 0 8px;background:#fff}
+        .why .wq{font-weight:600;margin-top:2px}
+        .why select.miss{border-color:#b00020;border-width:2px}
         .payb{margin:0 0 10px;padding:10px;border:2px solid #6b3fa0;border-radius:10px;background:#fff}.payb label{display:block;font-weight:700;color:#4a2a78;margin-bottom:4px}.payb input{font:inherit;font-size:22px;font-weight:700;width:170px;padding:9px 10px;border:2px solid #6b3fa0;border-radius:8px}.payb .pn{font-size:14px;color:#4a2a78;margin-top:6px}
         .cash{margin:0 0 10px}.cash label{display:block;font-weight:600;color:#9b1c1c;margin-bottom:4px}
         .cash .lw{font-weight:600;color:#1f5d3a;margin-bottom:4px}
@@ -146,6 +148,8 @@
                   <button type="button" t-attf-class="b no #{'on' if r == 'failed' else ''}" data-s="failed"><t t-out="'Not picked up' if pu else ('Not dropped off' if fp else 'Not delivered')"/></button>
                   <div class="why" hidden="hidden">
                     <input type="text" maxlength="200" placeholder="Why? (closed, refused, no time...)"/>
+                    <div class="wq">Did you drive there?</div>
+                    <select class="went"><option value="">Choose...</option><option value="1">Yes, I went there</option><option value="0">No, I did not go there</option></select>
                     <button type="button" class="b no on" data-s="send">Send "<t t-out="'Not picked up' if pu else ('Not dropped off' if fp else 'Not delivered')"/>"</button>
                   </div>
                   <div class="err" hidden="hidden">Not saved. Check the connection and try again.</div>
@@ -255,6 +259,7 @@
             var fd = new FormData();
             fd.append('csrf_token', C); fd.append('x_name', 'report'); fd.append('x_token', T);
             fd.append('x_stop', box.getAttribute('data-stop')); fd.append('x_status', status); fd.append('x_note', note || '');
+            var wn = box.querySelector('.went'); fd.append('x_went', status === 'failed' &amp;&amp; wn ? wn.value : '');
             var cash = [];
             if (status === 'delivered') { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { var i = d.querySelector('input'), m = d.getAttribute('data-m'), o = d.getAttribute('data-o');
               if (m === 'cash') { cash.push(i.getAttribute('data-sale') + '=' + (parseFloat(i.value) || 0)); } else if (o === 'collect') { cash.push(i.getAttribute('data-sale') + '=whish'); } }); }
@@ -315,7 +320,7 @@
             if (cash.length) { lines.push('Cash received: ' + cash.join(' + ')); }
             var pin = box.querySelector('.payin'); if (ok &amp;&amp; pin) { var pv = parseFloat(pin.value) || 0; lines.push(pv > 0 ? 'You paid: $' + pv.toFixed(2) : 'You paid: nothing'); }
             if (wh) { lines.push('Pays by Whish: nothing collected'); }
-            if (!ok) { lines.push(note ? 'Reason: ' + note : 'No reason written'); }
+            if (!ok) { lines.push(note ? 'Reason: ' + note : 'No reason written'); var wn = box.querySelector('.went'); if (wn) { lines.push(wn.value === '0' ? 'You did NOT drive there: these km come off the run' : 'You drove there'); } }
             var q = document.getElementById('askq'), y = document.getElementById('asky');
             var fly = box.getAttribute('data-fly') === '1'; q.textContent = 'Stop ' + box.getAttribute('data-stop') + ': ' + (pu ? (ok ? 'picked up?' : 'NOT picked up?') : fly ? (ok ? 'dropped off at FlyPost?' : 'NOT dropped off?') : (ok ? 'delivered?' : 'NOT delivered?')); q.className = 'askq ' + (ok ? '' : 'no');
             document.getElementById('askd').textContent = lines.join(' · ');
@@ -352,7 +357,8 @@
             if (!begun()) { askTrip('Begin the run first', 'A stop can only be reported once the run has begun.', 'Begin the run now', true, false, function () { sendTrip('left', ''); }); return; }
             if (s === 'delivered') { confirmFirst(box, 'delivered', '', btn); }
             else if (s === 'failed') { box.querySelector('.why').hidden = false; box.querySelector('.why input').focus(); }
-            else if (s === 'send') { confirmFirst(box, 'failed', box.querySelector('.why input').value.trim(), btn); }
+            else if (s === 'send') { var wn = box.querySelector('.went'); if (wn &amp;&amp; !wn.value) { wn.className = 'went miss'; wn.focus(); return; }
+              confirmFirst(box, 'failed', box.querySelector('.why input').value.trim(), btn); }
           });
         })();
       </script>

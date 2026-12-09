@@ -75,6 +75,8 @@ for rep in records.sudo():
                     if entry_who and run.x_vehicle and not has_entry:
                         extra = ['driven by Mustafa'] if who == 'owner' else []
                         extra.append('completed by %s on the stop list, back at the shop' % names.get(who, ''))
+                        if abs(km - round(run.x_km or 0.0, 1)) >= 0.05 and run.x_km_reason:
+                            extra.append(run.x_km_reason)
                         entry = env['x_staff_entry'].sudo().create({
                             'x_type': 'vehicle', 'x_who': entry_who, 'x_vehicle': run.x_vehicle, 'x_km': km,
                             'x_date': run.x_date or today,
@@ -113,11 +115,50 @@ for rep in records.sudo():
         if lines:
             lines.write({
                 'x_report': rep.x_status,
-                'x_report_note': ((rep.x_note or '').strip()[:200] or False) if rep.x_status == 'failed' else False,
+                'x_report_note': ((((rep.x_note or '').strip()[:170] + (' (did not drive there)' if (rep.x_went or '') == '0' else '')).strip()) or False) if rep.x_status == 'failed' else False,
+                'x_not_driven': rep.x_status == 'failed' and (rep.x_went or '') == '0',
                 'x_report_at': datetime.datetime.now(),
                 'x_delivered': rep.x_status == 'delivered',
             })
             run.write({'x_reported': 'all' if all(l.x_report for l in run.x_line_ids) else 'part'})
+            # 9 Dec 2026 (owner): a stop reported "not delivered" counts in the km when the driver drove there (closed,
+            # nobody there...). The page asks "Did you drive there?"; a stop he did NOT drive to comes off "Km driven".
+            # No map service is called here: the planned km are scaled by the straight-line length of the route without
+            # the stop over the straight-line length of the whole route, so the figure is an estimate. The owner can
+            # still correct "Km driven" on the run form. Reporting the stop again puts the planned km back.
+            if run.x_state not in ('done', 'cancel') and (run.x_km or 0.0) > 0:
+                AUTO = 'Not driven to (driver said so): '
+                skipped = sorted(set(run.x_line_ids.filtered(lambda l: l.x_not_driven and l.x_report == 'failed').mapped('x_stop')))
+                planned = round(run.x_km or 0.0, 1)
+                if skipped:
+                    SHOP = (0, 33.8751011, 35.5589961)
+                    pts = []
+                    n_stop = 0
+                    for fs in json.loads(run.x_stop_order or '[]'):
+                        n_stop += 1
+                        if fs.get('lat') and fs.get('lng'):
+                            pts.append((n_stop, float(fs.get('lat')), float(fs.get('lng'))))
+                    if run.x_start == 'first':
+                        pts = pts[:1] + [SHOP] + pts[1:]
+                    else:
+                        pts = [SHOP] + pts
+                    if run.x_end == 'other' and run.x_end_lat and run.x_end_lng:
+                        pts.append((0, run.x_end_lat, run.x_end_lng))
+                    elif run.x_end != 'last':
+                        pts.append(SHOP)
+                    def length(points):
+                        total_km = 0.0
+                        for i in range(len(points) - 1):
+                            a, b = points[i], points[i + 1]
+                            total_km += 111.32 * (((b[1] - a[1]) ** 2 + (0.83 * (b[2] - a[2])) ** 2) ** 0.5)
+                        return total_km
+                    full = length(pts)
+                    part = length([q for q in pts if q[0] not in skipped])
+                    if full > 0.05:
+                        new_km = round(planned * part / full, 1)
+                        run.write({'x_km_final': new_km, 'x_km_reason': ('%sstop %s. Planned %.1f km, estimated %.1f km.' % (AUTO, ', '.join([str(n) for n in skipped]), planned, new_km))[:200]})
+                elif (run.x_km_reason or '').startswith(AUTO):
+                    run.write({'x_km_final': planned, 'x_km_reason': False})
             # 8 Dec 2026 (owner): the FlyPost drop-off stop (its line is numbered 0). "Dropped off" marks the stop's orders
             # "Handed to FlyPost" today (Beirut date), so they leave the planner and show in the FlyPost list as with
             # FlyPost; "Not dropped off" takes today's mark off again. Nothing is validated in stock.
