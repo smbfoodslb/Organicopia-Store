@@ -1,0 +1,14 @@
+<search string="Reorder watch">
+  <field name="name" string="Product" filter_domain="['|', ('name', 'ilike', self), ('default_code', 'ilike', self)]"/>
+  <field name="x_rw_route_id"/>
+  <filter name="act" string="Order now or soon" domain="[('x_rw_state', 'in', ['now', 'soon'])]"/>
+  <filter name="now" string="Order now" domain="[('x_rw_state', '=', 'now')]"/>
+  <filter name="soon" string="Order soon" domain="[('x_rw_state', '=', 'soon')]"/>
+  <filter name="unset" string="No route yet" domain="[('x_rw_state', '=', 'unset')]"/>
+  <separator/>
+  <filter name="moving" string="In use" domain="[('x_rw_state', '!=', 'quiet')]"/>
+  <group>
+    <filter name="g_route" string="Supply route" context="{'group_by': 'x_rw_route_id'}"/>
+    <filter name="g_state" string="Reorder" context="{'group_by': 'x_rw_state'}"/>
+  </group>
+</search>

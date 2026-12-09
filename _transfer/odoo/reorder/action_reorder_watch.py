@@ -94,7 +94,7 @@ for p in prods:
                 vals['x_rw_suggest_qty'] = (int(need) + (1 if need > int(need) else 0)) if need >= 5 else round(need, 2)
     p.write(vals)
     if vals['x_rw_state'] in ('now', 'soon'):
-        rows.append((route.x_sequence, route.name, vals['x_rw_state'], vals['x_rw_order_by'], p.display_name, p.uom_id.name, oh, inc, daily * 30, vals['x_rw_cover_days'], vals['x_rw_suggest_qty']))
+        rows.append((route.x_sequence, route.x_name, vals['x_rw_state'], vals['x_rw_order_by'], p.display_name, p.uom_id.name, oh, inc, daily * 30, vals['x_rw_cover_days'], vals['x_rw_suggest_qty']))
 
 if env.context.get('smb_rw_mail') or env.context.get('smb_rw_preview'):
     rows.sort(key=lambda r: (r[0], r[1], r[3]))

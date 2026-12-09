@@ -1,0 +1,7 @@
+<list string="Supply routes" editable="bottom" default_order="x_sequence">
+  <field name="x_sequence" widget="handle"/>
+  <field name="x_name"/>
+  <field name="x_lead_days"/>
+  <field name="x_alert_days"/>
+  <field name="x_cover_days"/>
+</list>

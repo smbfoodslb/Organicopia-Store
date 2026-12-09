@@ -1,0 +1,15 @@
+<list string="Reorder watch" editable="bottom" create="0" delete="0" default_order="x_rw_order_by" decoration-danger="x_rw_state == 'now'" decoration-warning="x_rw_state == 'soon'" decoration-muted="x_rw_state == 'quiet'">
+  <field name="display_name" string="Product" readonly="1"/>
+  <field name="x_rw_route_id" options="{'no_create': True, 'no_open': True}"/>
+  <field name="x_rw_state" widget="badge" decoration-danger="x_rw_state == 'now'" decoration-warning="x_rw_state == 'soon'" decoration-success="x_rw_state == 'ok'" decoration-info="x_rw_state == 'unset'"/>
+  <field name="x_rw_order_by"/>
+  <field name="x_rw_on_hand"/>
+  <field name="uom_id" string="Unit" readonly="1" options="{'no_open': True}"/>
+  <field name="x_rw_incoming"/>
+  <field name="x_rw_monthly_use"/>
+  <field name="x_rw_cover_days"/>
+  <field name="x_rw_suggest_qty"/>
+  <field name="x_rw_lead_own" optional="show"/>
+  <field name="x_rw_alert_own" optional="hide"/>
+  <field name="x_rw_checked" optional="hide"/>
+</list>
