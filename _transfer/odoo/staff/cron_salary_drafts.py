@@ -15,7 +15,8 @@
 ICP = env['ir.config_parameter'].sudo()
 today = datetime.date.today()
 if env.context.get('salary_today'):
-    today = datetime.datetime.strptime(env.context['salary_today'], '%Y-%m-%d').date()
+    pretend = env.context['salary_today']
+    today = datetime.date(int(pretend[:4]), int(pretend[5:7]), int(pretend[8:10]))
 first = today.replace(day=1)
 end = first - datetime.timedelta(days=1)
 start = end.replace(day=1)
