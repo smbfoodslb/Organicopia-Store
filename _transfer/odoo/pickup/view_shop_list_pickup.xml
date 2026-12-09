@@ -1,7 +1,7 @@
 <data>
-  <!-- Shop tablet list: "Picked up" on pick-up orders, with a question first (SMB, 9 Dec 2026). -->
+  <!-- Shop tablet list: "Picked up" on pick-up orders, it opens the hand-over question (picked up? paid? who received the money?) (SMB, 9 Dec 2026). -->
   <xpath expr="//field[@name='x_ready_at']" position="after">
     <field name="x_delivered_by" column_invisible="True"/>
-    <button name="__PICKED__" type="action" string="Picked up" class="btn-secondary" confirm="Are you sure the order was picked up?" invisible="x_delivered_by != 'pickup' or state != 'sale' or delivery_status == 'full'"/>
+    <button name="__PICKED__" type="action" string="Picked up" class="btn-secondary" invisible="x_delivered_by != 'pickup' or state != 'sale' or delivery_status == 'full'"/>
   </xpath>
 </data>

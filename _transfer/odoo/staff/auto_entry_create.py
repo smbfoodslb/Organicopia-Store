@@ -14,6 +14,8 @@ for r in records.sudo():
     # A run the owner drives himself: its "To collect" entries have no employee, the owner holds his own money. They are
     # on nobody's statement and only serve to register the payment when he confirms them (owner, 25 Nov 2026).
     own_run = r.x_type == 'cash' and r.x_run_id and r.x_run_id.x_who == 'owner'
+    # 9 Dec 2026: the same for cash the owner received himself at a pick-up in the shop (action_pickup_done.py)
+    own_run = own_run or (r.x_type == 'cash' and bool(env.context.get('smb_owner_cash')))
     if not r.x_employee_id and not own_run:
         raise UserError('Choose the name.')
     if not r.x_state:
