@@ -1,0 +1,11 @@
+<data>
+  <xpath expr="//sheet" position="inside">
+    <group string="Salary entry (drafted for the accountant each month)" groups="base.group_system">
+      <group>
+        <field name="x_salary_usd"/>
+        <field name="x_salary_commission"/>
+        <field name="x_salary_less" invisible="not x_salary_commission"/>
+      </group>
+    </group>
+  </xpath>
+</data>
