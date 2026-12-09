@@ -1,0 +1,16 @@
+WhatsApp template "order_ready_pickup" (Organicopia number, whatsapp.account 3), utility, English, model sale.order,
+phone partner_id.phone. Created by hand in production on 9 Dec 2026 and submitted to WhatsApp for approval.
+Variables: {{1}} = partner_id.x_first_name, {{2}} = name (order number), {{3}} = free text, the sentence about the money,
+filled by ready/action_mark_ready.py.
+
+Hello {{1}}, your order {{2}} is ready for pickup at our shop in New Rawda.
+
+{{3}}
+
+Pickup hours: Monday to Friday 10:30 AM to 5:30 PM, Saturday 10:30 AM to 2:30 PM.
+Location: https://maps.app.goo.gl/a3Eh8v68L6VqcUJJ7
+
+We look forward to seeing you!
+
+Store hours given by the owner: Monday to Friday 10:00 AM - 6:00 PM, Saturday 10:00 AM - 3:00 PM; pick-up starts 30
+minutes after opening and ends 30 minutes before closing.

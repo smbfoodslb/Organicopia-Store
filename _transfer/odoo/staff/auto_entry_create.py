@@ -2,7 +2,10 @@
 # x_amount is signed: + the company owes the employee (expense paid by them, vehicle use), - the employee holds
 # company money (customer cash received, an advance). Vehicle use: km x $0.20 to the OWNER of the vehicle
 # (Melissa's -> employee 5, Serge's -> employee 7); the SMBF Kangoo earns nothing and is kept as a km record.
-RATE_KM = 0.20
+_ls = env['x_ledger_setting'].sudo().search([], limit=1)
+if not _ls:
+    raise UserError('Set the rate per km first: Team Ledger > Rate per km.')
+RATE_KM = _ls.x_rate_km  # Team Ledger > Rate per km (owner, 30 Nov 2026; was a fixed 0.20)
 OWNER = {'melissa': 5, 'serge': 7}
 LABEL = {'melissa': "Melissa's", 'serge': "Serge's", 'kangoo': 'SMBF Kangoo'}
 for r in records.sudo():
@@ -40,6 +43,7 @@ for r in records.sudo():
         owner = OWNER.get(r.x_vehicle)
         vals['x_driver_id'] = r.x_employee_id.id
         vals['x_input'] = r.x_km
+        vals['x_rate_km'] = RATE_KM if owner else 0.0
         vals['x_amount'] = round(r.x_km * RATE_KM, 2) if owner else 0.0
         vals['x_name'] = 'Vehicle use - %gkm, %s%s' % (r.x_km, LABEL[r.x_vehicle], ', driven by %s' % r.x_employee_id.name if owner and owner != r.x_employee_id.id else '')
         if owner:
