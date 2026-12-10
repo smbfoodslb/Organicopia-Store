@@ -100,7 +100,7 @@ for run in records.sudo():
     for stop in stops:
         number += 1
         if stop.get('orders') is not None:
-            # 10 Dec 2026 (owner): any courier, not only FlyPost; the planner names the stop "Drop-off: <courier>"
+            # 10 Dec 2026 (owner): any courier, not only FlyPost; the planner names the stop "<courier> drop-off"
             ctitle = (stop.get('name') or '').strip() or 'Courier drop-off'
             parts.append('%d) %s: hand over %s' % (number, ctitle, ', '.join(o.get('order', '') for o in stop.get('orders'))))
             page.append({'n': number, 'title': ctitle, 'what': 'hand over %s' % ', '.join(o.get('order', '') for o in stop.get('orders')), 'collect': False, 'fly': True,
@@ -190,7 +190,7 @@ for run in records.sudo():
         # Lines are kept when the delivery is still in the run, so what the driver already reported on the stop-list
         # page survives a re-save; only deliveries that left the run are removed and new ones added (25 Nov 2026).
         # 10 Dec 2026: a run can hold one drop-off stop per courier; their lines are all numbered 0 and told apart by
-        # the stop's name at the start of the line ("DROP-OFF: <COURIER> · orders")
+        # the stop's name at the start of the line ("<COURIER> DROP-OFF · orders")
         cnames = [w[1].split(' · ')[0] for w in wanted if w[0] == 0]
         have.filtered(lambda l: l.x_picking not in [w[0] for w in wanted] or (l.x_picking == 0 and (l.x_name or '').split(' · ')[0] not in cnames)).unlink()
         for w in wanted:

@@ -79,7 +79,7 @@
         return (pids.length ? rpc('res.partner', 'read', [pids], { fields: ['partner_latitude', 'partner_longitude'] }) : Promise.resolve([])).then(function (ps) {
           var pm = {}; ps.forEach(function (q) { pm[q.id] = q; });
           return cs.map(function (c) { var q = c.x_partner_id ? pm[c.x_partner_id[0]] : null, has = !!(q && (q.partner_latitude || q.partner_longitude));
-            return { id: CBASE - c.id, cid: c.id, virtual: true, cname: c.x_name || 'Courier', name: 'Drop-off: ' + (c.x_name || 'courier'), collects: !!c.x_collects, fee: c.x_fee || 0, order: '', lat: has ? q.partner_latitude : null, lng: has ? q.partner_longitude : null, pin: 'saved', on: true }; });
+            return { id: CBASE - c.id, cid: c.id, virtual: true, cname: c.x_name || 'Courier', name: (c.x_name || 'Courier') + ' drop-off', collects: !!c.x_collects, fee: c.x_fee || 0, order: '', lat: has ? q.partner_latitude : null, lng: has ? q.partner_longitude : null, pin: 'saved', on: true }; });
         });
       }),
       rpc('x_delivery_run', 'search_read', [[['x_state', 'in', ['draft', 'sent']]]], { fields: ['x_name', 'x_date', 'x_who', 'x_vehicle', 'x_stop_order', 'x_state', 'x_route_code', 'x_km', 'x_minutes', 'x_stops', 'x_note', 'x_end', 'x_end_lat', 'x_end_lng', 'x_start', 'x_start_lat', 'x_start_lng'], order: 'id desc' })
