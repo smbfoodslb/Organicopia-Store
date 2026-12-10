@@ -159,30 +159,32 @@ for rep in records.sudo():
                         run.write({'x_km_final': new_km, 'x_km_reason': ('%sstop %s. Planned %.1f km, estimated %.1f km.' % (AUTO, ', '.join([str(n) for n in skipped]), planned, new_km))[:200]})
                 elif (run.x_km_reason or '').startswith(AUTO):
                     run.write({'x_km_final': planned, 'x_km_reason': False})
-            # 8 Dec 2026 (owner): the FlyPost drop-off stop (its line is numbered 0). "Dropped off" marks the stop's orders
-            # "Handed to FlyPost" today (Beirut date), so they leave the planner and show in the FlyPost list as with
-            # FlyPost; "Not dropped off" takes today's mark off again. Nothing is validated in stock.
+            # 8 Dec 2026 (owner): a courier drop-off stop (its line is numbered 0; 10 Dec 2026: any courier, one stop per courier). "Dropped off" marks the stop's orders
+            # "Handed to courier" today (Beirut date), so they leave the planner and show in the Courier orders list as with
+            # the courier; "Not dropped off" takes today's mark off again. Nothing is validated in stock.
             if lines.filtered(lambda l: l.x_picking == 0):
                 fnow = datetime.datetime.now()
                 fday = (fnow + datetime.timedelta(hours=3 if 4 <= fnow.month <= 10 else 2)).date()
                 fpids = []
                 try:
-                    for fs in json.loads(run.x_stop_order or '[]'):
+                    fstops = json.loads(run.x_stop_order or '[]')
+                    # only the orders of the reported stop (a run can have more than one courier drop-off)
+                    for fs in (fstops[rep.x_stop - 1:rep.x_stop] if rep.x_stop and rep.x_stop > 0 else []):
                         for fo in (fs.get('orders') or []):
                             fpids.append(int(fo.get('picking') or 0))
                 except Exception:
                     fpids = []
                 forders = env['stock.picking'].sudo().browse([x for x in fpids if x > 0]).exists().mapped('sale_id')
                 if rep.x_status == 'delivered':
-                    todo = forders.filtered(lambda o: not o.x_flypost_handed)
+                    todo = forders.filtered(lambda o: not o.x_courier_handed)
                     if todo:
-                        todo.write({'x_flypost_handed': fday})
-                    run.message_post(body='Driver reported on the stop list: dropped off at FlyPost (%s).' % (', '.join(forders.mapped('name')) or 'no order found'))
+                        todo.write({'x_courier_handed': fday})
+                    run.message_post(body='Driver reported on the stop list: dropped off with the courier (%s).' % (', '.join(forders.mapped('name')) or 'no order found'))
                 else:
-                    back = forders.filtered(lambda o: o.x_flypost_handed == fday)
+                    back = forders.filtered(lambda o: o.x_courier_handed == fday)
                     if back:
-                        back.write({'x_flypost_handed': False})
-                    run.message_post(body='Driver reported on the stop list: NOT dropped off at FlyPost%s.' % ((' (%s)' % rep.x_note.strip()[:200]) if (rep.x_note or '').strip() else ''))
+                        back.write({'x_courier_handed': False})
+                    run.message_post(body='Driver reported on the stop list: NOT dropped off with the courier%s.' % ((' (%s)' % rep.x_note.strip()[:200]) if (rep.x_note or '').strip() else ''))
             # 4 Dec 2026 (owner): a pick-up stop where the driver pays. x_cash "pay=122.00" with "Picked up": one expense
             # entry "Paid at pick-up" on the driver's statement (company owes him that amount, so it comes off the cash he
             # holds), in review for the owner like any expense; a second report updates it, "Not picked up" rejects it.

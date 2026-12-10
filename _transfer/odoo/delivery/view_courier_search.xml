@@ -1,0 +1,16 @@
+<search string="Courier orders">
+  <field name="name"/>
+  <field name="partner_id"/>
+  <field name="x_courier_id"/>
+  <field name="x_courier_ref"/>
+  <filter name="open" string="Not yet paid" domain="['|', ('invoice_status', '!=', 'invoiced'), ('x_amount_open', '&gt;', 0.005)]"/>
+  <filter name="with_courier" string="With the courier, not delivered yet" domain="[('x_courier_handed', '!=', False), ('effective_date', '=', False)]"/>
+  <filter name="not_handed" string="Not handed over yet" domain="[('x_courier_handed', '=', False), ('effective_date', '=', False)]"/>
+  <filter name="due" string="Courier owes us" domain="[('x_courier_due', '&gt;', 0.005)]"/>
+  <filter name="paid" string="Paid" domain="[('invoice_status', '=', 'invoiced'), ('x_amount_open', '&lt;=', 0.005)]"/>
+  <group>
+    <filter name="by_courier" string="Courier" context="{'group_by': 'x_courier_id'}"/>
+    <filter name="by_company" string="Company" context="{'group_by': 'company_id'}"/>
+    <filter name="by_month" string="Month" context="{'group_by': 'date_order:month'}"/>
+  </group>
+</search>

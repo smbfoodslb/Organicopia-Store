@@ -112,10 +112,10 @@
               <div t-if="sl" class="rep" t-att-data-stop="st['n']" t-att-data-pick="'1' if st.get('pickup') else None" t-att-data-fly="'1' if sl[0].x_picking == 0 else None" t-att-data-rep="sl[0].x_report or None">
                 <t t-set="r" t-value="sl[0].x_report"/>
                 <t t-set="pu" t-value="bool(st.get('pickup'))"/>
-                <!-- 8 Dec 2026 (owner): the FlyPost drop-off can be reported too: "Dropped off" / "Not dropped off" (its line is numbered 0) -->
+                <!-- 8 Dec 2026 (owner): a courier drop-off can be reported too: "Dropped off" / "Not dropped off" (its line is numbered 0) -->
                 <t t-set="fp" t-value="sl[0].x_picking == 0"/>
-                <div t-if="r == 'delivered'" class="st ok">Reported: <t t-out="'picked up' if pu else ('dropped off at FlyPost' if fp else 'delivered')"/></div>
-                <div t-if="r == 'failed'" class="st no">Reported: not <t t-out="'picked up' if pu else ('dropped off at FlyPost' if fp else 'delivered')"/><t t-if="sl[0].x_report_note">, <t t-out="sl[0].x_report_note"/></t></div>
+                <div t-if="r == 'delivered'" class="st ok">Reported: <t t-out="'picked up' if pu else ('dropped off with the courier' if fp else 'delivered')"/></div>
+                <div t-if="r == 'failed'" class="st no">Reported: not <t t-out="'picked up' if pu else ('dropped off with the courier' if fp else 'delivered')"/><t t-if="sl[0].x_report_note">, <t t-out="sl[0].x_report_note"/></t></div>
                 <t t-foreach="st.get('cash') or []" t-as="c">
                   <t t-set="en" t-value="cashdone.get(c['sale'])"/>
                   <div t-if="en and en.x_state == 'expected' and not locked" class="cash" data-m="cash" data-o="collect">
@@ -322,7 +322,7 @@
             if (wh) { lines.push('Pays by Whish: nothing collected'); }
             if (!ok) { lines.push(note ? 'Reason: ' + note : 'No reason written'); var wn = box.querySelector('.went'); if (wn) { lines.push(wn.value === '0' ? 'You did NOT drive there: these km come off the run' : 'You drove there'); } }
             var q = document.getElementById('askq'), y = document.getElementById('asky');
-            var fly = box.getAttribute('data-fly') === '1'; q.textContent = 'Stop ' + box.getAttribute('data-stop') + ': ' + (pu ? (ok ? 'picked up?' : 'NOT picked up?') : fly ? (ok ? 'dropped off at FlyPost?' : 'NOT dropped off?') : (ok ? 'delivered?' : 'NOT delivered?')); q.className = 'askq ' + (ok ? '' : 'no');
+            var fly = box.getAttribute('data-fly') === '1'; q.textContent = 'Stop ' + box.getAttribute('data-stop') + ': ' + (pu ? (ok ? 'picked up?' : 'NOT picked up?') : fly ? (ok ? 'dropped off with the courier?' : 'NOT dropped off?') : (ok ? 'delivered?' : 'NOT delivered?')); q.className = 'askq ' + (ok ? '' : 'no');
             document.getElementById('askd').textContent = lines.join(' · ');
             y.textContent = pu ? (ok ? 'Yes, picked up' : 'Yes, not picked up') : fly ? (ok ? 'Yes, dropped off' : 'Yes, not dropped off') : (ok ? 'Yes, delivered' : 'Yes, not delivered'); y.className = 'b on ' + (ok ? 'ok' : 'no');
             pending = function () { send(box, status, note, btn); }; ask.hidden = false;

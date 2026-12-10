@@ -1,0 +1,9 @@
+<list string="Couriers" editable="bottom">
+  <field name="x_sequence" widget="handle"/>
+  <field name="x_name" placeholder="Courier name"/>
+  <field name="x_partner_id" placeholder="Contact with their drop-off address and map pin"/>
+  <field name="x_collects" widget="boolean_toggle"/>
+  <field name="x_fee"/>
+  <field name="x_note" optional="show"/>
+  <field name="x_active" widget="boolean_toggle" optional="hide"/>
+</list>

@@ -1,7 +1,7 @@
 # Delivery location: thank the customer and ask for the pin by WhatsApp (SMB, 26 Nov 2026).
 # base.automation on sale.order, on write of "state" or "x_delivered_by", for confirmed orders with "Delivered by" =
 # Our driver that were not asked yet (x_loc_asked empty). Owner's rules: retail orders only (placed on the Organicopia
-# site, or entered by staff for a person, not a company; never the wholesale price list); never pick-ups or FlyPost (FlyPost contacts the customer
+# site, or entered by staff for a person, not a company; never the wholesale price list); never pick-ups or courier orders (the courier contacts the customer
 # itself); always from the Organicopia number (whatsapp.account 3). A delivery address that already has a pin gets
 # "same location as last time" (template delivery_location_known); otherwise the request with the link to
 # /delivery-location (template delivery_location_ask). Sent once per order. Nothing is sent while the template

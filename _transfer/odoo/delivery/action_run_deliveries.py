@@ -4,7 +4,7 @@
 # failed, and presses the button. Each ticked delivery is validated exactly as the Validate button would,
 # but only when it is clean: ready, every line at its full quantity, every tracked line with its lot.
 # Anything else (short quantity, missing lot, Odoo asking a question such as a back order) is skipped and
-# named, never forced. Unticked deliveries stay open and come back in the planner. FlyPost drop-offs are
+# named, never forced. Unticked deliveries stay open and come back in the planner. Courier drop-offs are
 # not in the list at all. Stock leaves at this moment, with this date. Touches no invoice or payment.
 if not env.user.has_group('account.group_account_manager'):
     raise UserError('Only the owner confirms deliveries.')
@@ -24,8 +24,8 @@ for run in records:
             pk = env['stock.picking'].sudo().browse(line.x_picking).exists()
             why = ''
             if line.x_picking == 0:
-                # the FlyPost drop-off: nothing in stock to validate, the orders stay open until FlyPost delivers (8 Dec 2026)
-                why = 'handed to FlyPost' if line.x_delivered else 'not handed to FlyPost'
+                # a courier drop-off: nothing in stock to validate, the orders stay open until the courier delivers (8 Dec 2026)
+                why = 'handed to the courier' if line.x_delivered else 'not handed to the courier'
             elif line.x_picking < 0:
                 # a pick-up stop: nothing in stock to validate (1 Dec 2026)
                 why = 'picked up' if line.x_delivered else 'not picked up'
@@ -57,7 +57,7 @@ for run in records:
                     else:
                         why = 'Odoo asked a question, validate it by hand'
             line.sudo().write({'x_result': why})
-            if why not in ('validated', 'was already validated', 'picked up', 'handed to FlyPost'):
+            if why not in ('validated', 'was already validated', 'picked up', 'handed to the courier'):
                 left.append('%s: %s' % (line.x_name, why))
         note = '%d validated on %s by %s.' % (done, datetime.date.today().strftime('%d %b %Y'), env.user.name)
         if left:

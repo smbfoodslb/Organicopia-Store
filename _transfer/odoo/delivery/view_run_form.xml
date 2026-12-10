@@ -40,7 +40,7 @@
     <!-- owner only: after the run is completed, tick what was delivered and press Confirm deliveries (owner, 23 Nov 2026) -->
     <group string="Deliveries of this run" groups="account.group_account_manager" invisible="x_state != 'done' and not x_reported">
       <field name="x_deliveries_done" invisible="1"/>
-      <div class="text-muted" colspan="2" invisible="x_deliveries_done">What the driver reported on the stop list is filled in: reported "Not delivered" is unticked. Untick any other delivery that did not happen, then press Confirm deliveries. The ticked ones are validated in stock; anything short or missing a lot is left open and named. FlyPost drop-offs are not listed.</div>
+      <div class="text-muted" colspan="2" invisible="x_deliveries_done">What the driver reported on the stop list is filled in: reported "Not delivered" is unticked. Untick any other delivery that did not happen, then press Confirm deliveries. The ticked ones are validated in stock; anything short or missing a lot is left open and named. Courier drop-offs are not listed.</div>
       <field name="x_line_ids" nolabel="1" colspan="2" readonly="x_deliveries_done">
         <list editable="bottom" create="0" delete="0">
           <field name="x_stop" string="Stop" readonly="1" width="50px"/>

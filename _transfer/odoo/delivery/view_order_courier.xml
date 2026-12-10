@@ -1,0 +1,12 @@
+<data>
+  <xpath expr="//field[@name='payment_term_id']" position="after">
+    <field name="x_delivered_by" widget="radio" options="{'horizontal': true}"/>
+    <field name="x_courier_id" invisible="x_delivered_by not in ('courier', 'courier_pickup')" required="x_delivered_by in ('courier', 'courier_pickup')" options="{'no_open': true}" placeholder="Pick a courier, or type a new name"/>
+    <field name="x_collect" widget="radio" options="{'horizontal': true}"/>
+    <field name="x_collect_amount" invisible="x_collect != 'collect'" placeholder="0 = what is open on the invoice"/>
+    <field name="x_courier_ref" invisible="x_delivered_by not in ('courier', 'courier_pickup')" placeholder="The courier's own number for this parcel"/>
+    <field name="x_courier_handed" invisible="x_delivered_by not in ('courier', 'courier_pickup')"/>
+    <field name="x_courier_collects" invisible="x_delivered_by not in ('courier', 'courier_pickup')"/>
+    <field name="x_courier_fee" invisible="x_delivered_by not in ('courier', 'courier_pickup')"/>
+  </xpath>
+</data>

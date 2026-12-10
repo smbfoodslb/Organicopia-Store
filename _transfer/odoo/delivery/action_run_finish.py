@@ -100,8 +100,10 @@ for run in records.sudo():
     for stop in stops:
         number += 1
         if stop.get('orders') is not None:
-            parts.append('%d) FlyPost drop-off: hand over %s' % (number, ', '.join(o.get('order', '') for o in stop.get('orders'))))
-            page.append({'n': number, 'title': 'FlyPost drop-off', 'what': 'hand over %s' % ', '.join(o.get('order', '') for o in stop.get('orders')), 'collect': False, 'fly': True,
+            # 10 Dec 2026 (owner): any courier, not only FlyPost; the planner names the stop "Drop-off: <courier>"
+            ctitle = (stop.get('name') or '').strip() or 'Courier drop-off'
+            parts.append('%d) %s: hand over %s' % (number, ctitle, ', '.join(o.get('order', '') for o in stop.get('orders'))))
+            page.append({'n': number, 'title': ctitle, 'what': 'hand over %s' % ', '.join(o.get('order', '') for o in stop.get('orders')), 'collect': False, 'fly': True,
                          'lat': stop.get('lat'), 'lng': stop.get('lng'), 'people': []})
             continue
         if stop.get('pickup'):
@@ -162,8 +164,8 @@ for run in records.sudo():
     vals['x_collect_text'] = ' | '.join(parts) or '-'
     vals['x_stops_json'] = json.dumps(page)
     # The run's own-driver deliveries, for the owner's "Confirm deliveries" list on the run form (owner, 23 Nov 2026).
-    # One line per delivery of every stop (also the other orders of a combined stop). A FlyPost drop-off has one line
-    # of its own (numbered 0): handing a parcel to FlyPost is not delivery to the customer. Rebuilt only while nothing
+    # One line per delivery of every stop (also the other orders of a combined stop). A courier drop-off has one line
+    # of its own (numbered 0): handing a parcel to a courier is not delivery to the customer. Rebuilt only while nothing
     # was confirmed.
     if not run.x_deliveries_done:
         wanted = []
@@ -171,9 +173,9 @@ for run in records.sudo():
         for stop in stops:
             stop_no += 1  # same numbering as the stop list above
             if stop.get('orders') is not None:
-                # 8 Dec 2026 (owner: "nothing to click to confirm he dropped off the order"): the FlyPost drop-off has its
+                # 8 Dec 2026 (owner: "nothing to click to confirm he dropped off the order"): the courier drop-off has its
                 # own line, numbered 0, so the driver can report it on the stop list; nothing is validated in stock for it
-                wanted.append((0, 'FLYPOST DROP-OFF · %s' % ', '.join(o.get('order', '') for o in stop.get('orders')), stop_no))
+                wanted.append((0, '%s · %s' % (((stop.get('name') or '').strip() or 'Courier drop-off').upper(), ', '.join(o.get('order', '') for o in stop.get('orders'))), stop_no))
                 continue
             if stop.get('pickup'):
                 # a pick-up has its own line, numbered minus the contact's id, so the driver can report it
@@ -187,9 +189,15 @@ for run in records.sudo():
         have = Line.search([('x_run_id', '=', run.id)])
         # Lines are kept when the delivery is still in the run, so what the driver already reported on the stop-list
         # page survives a re-save; only deliveries that left the run are removed and new ones added (25 Nov 2026).
-        have.filtered(lambda l: l.x_picking not in [w[0] for w in wanted]).unlink()
+        # 10 Dec 2026: a run can hold one drop-off stop per courier; their lines are all numbered 0 and told apart by
+        # the stop's name at the start of the line ("DROP-OFF: <COURIER> · orders")
+        cnames = [w[1].split(' · ')[0] for w in wanted if w[0] == 0]
+        have.filtered(lambda l: l.x_picking not in [w[0] for w in wanted] or (l.x_picking == 0 and (l.x_name or '').split(' · ')[0] not in cnames)).unlink()
         for w in wanted:
-            line = have.exists().filtered(lambda l: l.x_picking == w[0])[:1]
+            if w[0] == 0:
+                line = have.exists().filtered(lambda l: l.x_picking == 0 and (l.x_name or '').split(' · ')[0] == w[1].split(' · ')[0])[:1]
+            else:
+                line = have.exists().filtered(lambda l: l.x_picking == w[0])[:1]
             if line:
                 line.write({'x_name': w[1], 'x_stop': w[2]})
             else:
