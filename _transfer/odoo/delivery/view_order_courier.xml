@@ -1,6 +1,9 @@
 <data>
   <xpath expr="//field[@name='payment_term_id']" position="after">
     <field name="x_delivered_by" widget="radio" options="{'horizontal': true}"/>
+    <!-- 10 Dec 2026 (owner): no WhatsApp about the delivery location for this order (auto_location_ask.py) -->
+    <field name="x_loc_skip" invisible="x_delivered_by != 'own' or x_loc_asked"/>
+    <field name="x_loc_asked" invisible="1"/>
     <field name="x_courier_id" invisible="x_delivered_by not in ('courier', 'courier_pickup')" required="x_delivered_by in ('courier', 'courier_pickup')" options="{'no_open': true}" placeholder="Pick a courier, or type a new name"/>
     <field name="x_collect" widget="radio" options="{'horizontal': true}"/>
     <field name="x_collect_amount" invisible="x_collect != 'collect'" placeholder="0 = what is open on the invoice"/>

@@ -6,10 +6,14 @@
 # "same location as last time" (template delivery_location_known); otherwise the request with the link to
 # /delivery-location (template delivery_location_ask). Sent once per order. Nothing is sent while the template
 # is not approved, to orders older than 7 days, or to orders already delivered.
+# 10 Dec 2026 (owner): (1) "same location as last time" only when it is true - an earlier delivery by our driver to that
+# address exists, or the customer pinned the location for this order; a pin that staff set on a first order (location
+# taken from a chat) sends nothing. (2) The tick "Do not message the customer about the location" (x_loc_skip) on the
+# order sends nothing; unticking it on a confirmed order sends the message then.
 OWN = env['res.company'].sudo().search([]).mapped('partner_id').ids
 Tpl = env['whatsapp.template'].sudo()
 for order in records.sudo():
-    if order.state != 'sale' or order.x_delivered_by != 'own' or order.x_loc_asked or order.delivery_status == 'full':
+    if order.state != 'sale' or order.x_delivered_by != 'own' or order.x_loc_asked or order.delivery_status == 'full' or order.x_loc_skip:
         continue
     com = order.partner_id.commercial_partner_id
     # 30 Nov 2026 (owner): never on the wholesale price list (pricelist 24), even when the customer is set up as a person
@@ -24,8 +28,12 @@ for order in records.sudo():
     # as last time"; while that template is not approved yet, the "known" one is used.
     name = 'delivery_location_ask'
     if has:
+        pinned = env['x_location_pin'].sudo().search_count([('x_order', '=', order.id), ('x_name', '=like', 'applied%')])
+        before = env['stock.picking'].sudo().search_count([('partner_id', '=', ship.id), ('picking_type_code', '=', 'outgoing'), ('state', '=', 'done'), ('sale_id', '!=', order.id), ('sale_id.x_delivered_by', '=', 'own')])
+        if not pinned and not before:
+            continue
         name = 'delivery_location_known'
-        if env['x_location_pin'].sudo().search_count([('x_order', '=', order.id), ('x_name', '=like', 'applied%')]) and Tpl.search_count([('template_name', '=', 'delivery_location_pinned'), ('status', '=', 'approved'), ('wa_account_id', '=', 3)]):
+        if pinned and Tpl.search_count([('template_name', '=', 'delivery_location_pinned'), ('status', '=', 'approved'), ('wa_account_id', '=', 3)]):
             name = 'delivery_location_pinned'
     tpl = Tpl.search([('template_name', '=', name), ('status', '=', 'approved'), ('wa_account_id', '=', 3)], limit=1)
     if not tpl:
