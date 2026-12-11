@@ -1,0 +1,8 @@
+<data>
+  <!-- Shop tablet order: "Print invoice" when the order has an invoice (SMB, 11 Dec 2026; action_shop_print_invoice.py).
+       A draft invoice shows the button too; the action then says the invoice is not confirmed yet. -->
+  <xpath expr="//header" position="inside">
+    <field name="invoice_count" invisible="1"/>
+    <button name="__PRINT_ORDER__" type="action" string="Print invoice" icon="fa-print" invisible="invoice_count == 0"/>
+  </xpath>
+</data>

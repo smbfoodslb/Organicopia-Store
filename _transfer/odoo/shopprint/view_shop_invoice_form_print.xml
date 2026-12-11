@@ -1,0 +1,8 @@
+<data>
+  <!-- Shop tablet invoice (read-only form): "Print invoice" in one tap (SMB, 11 Dec 2026; action_shop_print_invoice.py). -->
+  <xpath expr="//sheet" position="before">
+    <header>
+      <button name="__PRINT_MOVE__" type="action" string="Print invoice" class="btn-primary" icon="fa-print" invisible="state != 'posted'"/>
+    </header>
+  </xpath>
+</data>
