@@ -1,0 +1,8 @@
+<data>
+  <!-- Manufacturing order: the product search offers only products that have a bill of materials in the order's
+       company (or a shared one) - no raw ingredients, packaging or other products without one (owner, 12 Dec 2026).
+       Only the order's own Product field is changed; the component lines keep the full list. -->
+  <xpath expr="(//field[@name='product_id'])[1]" position="attributes">
+    <attribute name="domain">[('type', '=', 'consu'), ('product_tmpl_id.bom_ids', 'any', [('type', '=', 'normal'), ('company_id', 'in', [company_id, False])])]</attribute>
+  </xpath>
+</data>
