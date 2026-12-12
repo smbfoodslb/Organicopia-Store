@@ -12,6 +12,9 @@
 # A is KEPT and B is merged into it (orders, invoices, chats, pin move to A; A's empty fields are filled from B).
 # A is kept because it is the record in use at that moment (a website checkout must not lose its contact).
 # Merging cannot be undone, so each merge leaves a note on the kept contact naming what was merged.
+# 12 Dec 2026 (owner): the kept contact takes B's name when B's name is the fuller one (more words). Case: "Zeina
+# Zahreddine", a customer since April, ordered on the website as "Zeina"; the merge kept the new contact and her
+# surname was lost.
 if not env.context.get('smb_no_merge'):
     STOP = ('abu', 'abi', 'bou', 'the', 'and', 'mrs', 'miss', 'mme', 'ben', 'bin', 'ibn', 'abo', 'von', 'van', 'del')
     ACC = {'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'à': 'a', 'â': 'a', 'ä': 'a', 'î': 'i', 'ï': 'i', 'ô': 'o', 'ö': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ç': 'c', 'ñ': 'n'}
@@ -50,11 +53,15 @@ if not env.context.get('smb_no_merge'):
             if not similar(a.name, b.name):
                 continue
             label = '%s (contact %s, created %s)' % (b.name, b.id, b.create_date.strftime('%d %b %Y'))
+            bname = (b.name or '').strip()
+            fuller = len(bname.split()) > len((a.name or '').split())
             # a savepoint by hand ("with" is not allowed in this code): a merge that fails is undone and the save goes on
             sp = env.cr.savepoint()
             try:
                 Wizard.with_context(smb_no_merge=True)._merge([a.id, b.id], a, extra_checks=False)
-                a.with_context(smb_no_merge=True).message_post(body='Merged automatically with the duplicate contact %s: same phone number and a similar name.' % label)
+                if fuller:
+                    a.with_context(smb_no_merge=True).write({'name': bname})
+                a.with_context(smb_no_merge=True).message_post(body='Merged automatically with the duplicate contact %s: same phone number and a similar name.%s' % (label, ' Its fuller name was kept.' if fuller else ''))
                 sp.close(rollback=False)
             except Exception as e:
                 sp.close(rollback=True)
