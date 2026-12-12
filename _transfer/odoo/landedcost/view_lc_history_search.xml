@@ -1,0 +1,7 @@
+<search string="Landed cost history">
+  <field name="product_id"/>
+  <field name="cost_id" string="Landed cost"/>
+  <filter name="g_product" string="Product" context="{'group_by': 'product_id'}"/>
+  <filter name="g_cost" string="Landed cost" context="{'group_by': 'cost_id'}"/>
+  <filter name="g_line" string="Cost line" context="{'group_by': 'cost_line_id'}"/>
+</search>

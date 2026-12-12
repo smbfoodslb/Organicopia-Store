@@ -1,0 +1,14 @@
+<list string="Landed cost history" create="0" edit="0" delete="0" default_order="cost_id desc, product_id">
+  <!-- Landed cost history by product (SMB, 12 Dec 2026): one row per product, shipment and cost line (freight, packing...)
+       of every validated landed cost. Read-only report on Odoo's own records; nothing is stored anew. "Cost before" and
+       the quantity repeat on each cost line of the same shipment, so only "Added" is totalled. -->
+  <field name="cost_id" string="Landed cost"/>
+  <field name="cost_line_id" string="Cost line"/>
+  <field name="product_id"/>
+  <field name="quantity"/>
+  <field name="weight" string="Weight (kg)"/>
+  <field name="former_cost" string="Cost before"/>
+  <field name="additional_landed_cost" string="Added" sum="Added"/>
+  <field name="final_cost" string="Cost after this line" optional="hide"/>
+  <field name="currency_id" column_invisible="1"/>
+</list>

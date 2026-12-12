@@ -1,0 +1,6 @@
+<pivot string="Landed cost history" disable_linking="1">
+  <!-- Rows: product. Columns: landed cost (shipment). Measure: what was added. (SMB, 12 Dec 2026) -->
+  <field name="product_id" type="row"/>
+  <field name="cost_id" type="col"/>
+  <field name="additional_landed_cost" type="measure" string="Added"/>
+</pivot>
