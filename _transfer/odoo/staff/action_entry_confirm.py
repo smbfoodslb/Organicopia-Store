@@ -3,10 +3,35 @@
 # in the invoice's company and its Cash or Whish journal, dated like the entry - so the invoice is paid (fully or
 # partly) and the commission line follows. Without an invoice the entry is only confirmed.
 # An amount above the invoice is allowed: see below.
+# 14 Dec 2026 (owner): cash with no invoice and no order but a customer (a pick-up stop, money handed in) is registered
+# the same way: the customer's unpaid invoice with exactly that amount open, else the oldest unpaid invoice, takes the
+# payment, and the rest follows the rule below (oldest first in the same company). A payment of the same amount
+# already recorded for the customer in Accounting is never doubled: the button stops and names it.
 JOURNALS = {(3, 'cash'): 36, (3, 'whish'): 49, (1, 'cash'): 35, (1, 'whish'): 51}
 for r in records:
     if r.x_state != 'review':
         continue
+    if r.x_type == 'cash' and not r.x_invoice_id and not r.x_sale_id and not r.x_payment_id and r.x_partner_id:
+        partner = r.x_partner_id.sudo().commercial_partner_id
+        amt0 = round(-r.x_amount, 2)
+        if amt0 <= 0:
+            raise UserError('%s: the amount must be positive.' % r.x_name)
+        day = r.x_date or datetime.date.today()
+        taken = env['x_staff_entry'].sudo().search([('x_payment_id', '!=', False)]).mapped('x_payment_id').ids
+        dup = env['account.payment'].sudo().search([('partner_id.commercial_partner_id', '=', partner.id), ('payment_type', '=', 'inbound'),
+            ('state', 'in', ('in_process', 'paid')), ('date', '>=', day - datetime.timedelta(days=30)), ('date', '<=', day + datetime.timedelta(days=7)),
+            ('amount', '>', amt0 - 0.005), ('amount', '<', amt0 + 0.005), ('id', 'not in', taken)], order='date desc, id desc')
+        if dup:
+            raise UserError('%s: %s already has payment %s (%.2f, %s, %s) recorded in Accounting. If it is this money, use "Confirm, payment already recorded" so it is not entered twice.' % (
+                r.x_name, partner.name, dup[0].name, dup[0].amount, dup[0].date.strftime('%d %b %Y'), dup[0].company_id.name))
+        unpaid = env['account.move'].sudo().search([('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('payment_state', 'in', ('not_paid', 'partial')),
+            ('commercial_partner_id', '=', partner.id)], order='invoice_date, id')
+        if not unpaid:
+            raise UserError('%s: %s has no unpaid invoice to apply %.2f to. Record the payment in Accounting (it stays on the customer account), then use "Confirm, payment already recorded".' % (r.x_name, partner.name, amt0))
+        first = unpaid.filtered(lambda o: abs(o.amount_residual - amt0) < 0.005)[:1] or unpaid[:1]
+        r.sudo().write({'x_invoice_id': first.id, 'x_company_id': first.company_id.id,
+            'x_note': ('%s\n' % r.x_note if r.x_note else '') + 'No invoice on the entry: applied from %s (%s), the customer\'s %s unpaid invoice.' % (
+                first.name, first.invoice_date and first.invoice_date.strftime('%d %b %Y') or '', 'matching' if abs(first.amount_residual - amt0) < 0.005 else 'oldest')})
     # An invoice of the other company (smbfoods while only SMBF is ticked, or the reverse) cannot be read with the
     # companies ticked on screen: work as if both were ticked, which the owner may do anyway (owner, 25 Nov 2026).
     comp = r.sudo().x_invoice_id.company_id or r.sudo().x_sale_id.company_id

@@ -3,6 +3,8 @@
 # any invoice (so the planner still says "collect" and the driver gets his entry). This button creates NO payment:
 # it takes that recorded payment, applies it to the entry's invoice, then any rest to the customer's oldest unpaid
 # invoices in the same company, and confirms the entry for the driver's statement.
+# 14 Dec 2026 (owner): an entry with no invoice (a pick-up stop) finds the customer's recorded payment itself, and a
+# payment the owner already applied to invoices is only linked: the entry is confirmed and Accounting is not touched.
 def unapplied(p):
     return round(-sum(p.sudo().move_id.line_ids.filtered(lambda l: l.account_id.account_type == 'asset_receivable').mapped('amount_residual')), 2)
 for r in records:
@@ -21,10 +23,48 @@ for r in records:
     inv = r.x_invoice_id
     if not inv and r.x_sale_id:
         inv = r.x_sale_id.sudo().order_line.invoice_lines.move_id.filtered(lambda m: m.state == 'posted' and m.move_type == 'out_invoice' and m.amount_residual > 0.005).sorted('id')[:1]
-    if not inv:
-        raise UserError('%s: choose the invoice on the entry first.' % r.x_name)
-    partner = inv.commercial_partner_id
+    partner = inv.commercial_partner_id if inv else r.x_partner_id.sudo().commercial_partner_id
+    if not partner:
+        raise UserError('%s: choose the customer (or the invoice) on the entry first.' % r.x_name)
     pay = r.x_payment_id.sudo()
+    if not inv:
+        if not pay:
+            taken = env['x_staff_entry'].sudo().search([('x_payment_id', '!=', False), ('id', '!=', r.id)]).mapped('x_payment_id').ids
+            found = env['account.payment'].sudo().search([('partner_id.commercial_partner_id', '=', partner.id), ('payment_type', '=', 'inbound'),
+                ('state', 'in', ('in_process', 'paid')), ('id', 'not in', taken)], order='date desc, id desc')
+            exact = found.filtered(lambda p: abs(p.amount - amt) < 0.005)
+            if len(exact) == 1:
+                pay = exact
+            elif not exact:
+                raise UserError('%s: %s has no recorded payment of %.2f in Accounting. Use "Confirm and register payment" to record it now.' % (r.x_name, partner.name, amt))
+            else:
+                raise UserError('%s: choose the payment in the "Payment" field of the entry, then press this button again. Payments of %s for %.2f: %s.' % (
+                    r.x_name, partner.name, amt, ', '.join('%s (%s, %s)' % (p.name, p.date.strftime('%d %b %Y'), p.company_id.name) for p in exact)))
+        elif pay.partner_id.commercial_partner_id != partner:
+            raise UserError('%s: payment %s is not from %s.' % (r.x_name, pay.name, partner.name))
+        if pay.state not in ('in_process', 'paid'):
+            raise UserError('%s: payment %s is not confirmed.' % (r.x_name, pay.name))
+        if abs(pay.amount - amt) > 0.005:
+            raise UserError('%s: the driver received %.2f but payment %s is %.2f. Correct the payment in Accounting (Reset to Draft, change the amount, Confirm), then press this button again.' % (r.x_name, amt, pay.name, pay.amount))
+        if unapplied(pay) > 0.005:
+            # money not yet applied: it goes to the customer's unpaid invoice with exactly that amount open, else the
+            # oldest unpaid invoice of the payment's company, then the rule below
+            unpaid = env['account.move'].sudo().search([('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('payment_state', 'in', ('not_paid', 'partial')),
+                ('commercial_partner_id', '=', partner.id), ('company_id', '=', pay.company_id.id)], order='invoice_date, id')
+            inv = unpaid.filtered(lambda o: abs(o.amount_residual - unapplied(pay)) < 0.005)[:1] or unpaid[:1]
+    if pay and unapplied(pay) < 0.005:
+        # already applied by the owner: link it and confirm, nothing changes in Accounting
+        applied = pay.move_id.line_ids.filtered(lambda l: l.account_id.account_type == 'asset_receivable').matched_debit_ids.debit_move_id.move_id
+        if r.x_type == 'cash' and r.x_run_id and r.x_run_id.sudo().x_handover == 'owner' and r.x_who:
+            r.write({'x_who': False, 'x_employee_id': False, 'x_note': ('%s\n' % r.x_note if r.x_note else '') + 'Handed to Mustafa by the driver: on nobody\'s statement.'})
+        vals = {'x_payment_id': pay.id, 'x_company_id': pay.company_id.id, 'x_state': 'confirmed',
+            'x_note': ('%s\n' % r.x_note if r.x_note else '') + 'Payment %s (%.2f) was already recorded and applied (%s): linked, nothing changed in Accounting.' % (pay.name, pay.amount, ', '.join(applied.mapped('name')) or 'no invoice')}
+        if not r.x_invoice_id and len(applied) == 1:
+            vals['x_invoice_id'] = applied.id
+        r.sudo().write(vals)
+        continue
+    if not inv:
+        raise UserError('%s: %s has no unpaid invoice in %s to apply payment %s to.' % (r.x_name, partner.name, pay.company_id.name, pay.name))
     if not pay:
         found = env['account.payment'].sudo().search([('partner_id.commercial_partner_id', '=', partner.id), ('company_id', '=', inv.company_id.id), ('payment_type', '=', 'inbound'), ('state', 'in', ('in_process', 'paid'))], order='date desc, id desc')
         found = found.filtered(lambda p: unapplied(p) > 0.005)
@@ -38,13 +78,11 @@ for r in records:
         else:
             raise UserError('%s: choose the payment in the "Payment" field of the entry, then press this button again. Payments of %s with money not yet applied: %s.' % (
                 r.x_name, partner.name, ', '.join('%s (%.2f, %.2f not applied)' % (p.name, p.amount, unapplied(p)) for p in found)))
-    else:
+    elif r.x_invoice_id or r.x_sale_id:
         if pay.partner_id.commercial_partner_id != partner or pay.company_id != inv.company_id:
             raise UserError('%s: payment %s is not from %s in %s.' % (r.x_name, pay.name, partner.name, inv.company_id.name))
         if pay.state not in ('in_process', 'paid'):
             raise UserError('%s: payment %s is not confirmed.' % (r.x_name, pay.name))
-        if unapplied(pay) < 0.005:
-            raise UserError('%s: payment %s is already fully applied to invoices. Use the plain "Confirm" for this entry.' % (r.x_name, pay.name))
     if abs(pay.amount - amt) > 0.005:
         raise UserError('%s: the driver received %.2f but payment %s is %.2f. Correct the payment in Accounting (Reset to Draft, change the amount, Confirm), then press this button again.' % (r.x_name, amt, pay.name, pay.amount))
     credit = pay.move_id.line_ids.filtered(lambda l: l.account_id.account_type == 'asset_receivable')

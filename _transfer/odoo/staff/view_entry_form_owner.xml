@@ -1,8 +1,8 @@
 <form string="Staff entry">
   <header>
-    <button name="__CONFIRM__" type="action" string="Confirm" class="btn-primary" invisible="not id or x_state != 'review' or (x_type == 'cash' and x_invoice_id)" confirm="Confirm this entry? It is then counted on the employee's statement."/>
-    <button name="__CONFIRM__" type="action" string="Confirm and register payment" class="btn-primary" invisible="not id or x_state != 'review' or x_type != 'cash' or not x_invoice_id" confirm="Confirm this entry? This registers the customer's cash payment on the invoice and marks it paid."/>
-    <button name="__RECORDED__" type="action" string="Confirm, payment already recorded" class="btn-danger" invisible="not id or x_state != 'review' or x_type != 'cash'" confirm="Use a payment that is already recorded in Accounting? No new payment is created: the recorded payment is applied to the invoice, any rest to the oldest unpaid invoices."/>
+    <button name="__CONFIRM__" type="action" string="Confirm" class="btn-primary" invisible="not id or x_state != 'review' or (x_type == 'cash' and (x_invoice_id or x_sale_id or x_partner_id))" confirm="Confirm this entry? It is then counted on the employee's statement."/>
+    <button name="__CONFIRM__" type="action" string="Confirm and register payment" class="btn-primary" invisible="not id or x_state != 'review' or x_type != 'cash' or not (x_invoice_id or x_sale_id or x_partner_id)" confirm="Confirm this entry? This registers the customer's cash payment on the invoice, or with no invoice on the customer's unpaid invoice of that amount, else the oldest; any rest goes to the next oldest."/>
+    <button name="__RECORDED__" type="action" string="Confirm, payment already recorded" class="btn-danger" invisible="not id or x_state != 'review' or x_type != 'cash'" confirm="Use a payment that is already recorded in Accounting? No new payment is created: the recorded payment is applied to the invoice, any rest to the oldest unpaid invoices. A payment you already applied is only linked."/>
     <button name="__REJECT__" type="action" string="Reject" invisible="not id or x_state != 'review'" confirm="Reject this entry?"/>
     <field name="x_state" widget="statusbar" statusbar_visible="expected,review,confirmed"/>
   </header>
