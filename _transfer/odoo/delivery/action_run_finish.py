@@ -116,8 +116,14 @@ for run in records.sudo():
             except Exception:
                 topay = 0.0
             topay = topay if 0.005 < topay < 100000 else 0.0
-            parts.append('%d) %s: PICK-UP, %s%s' % (number, stop.get('name', ''), note, (', PAY $%.2f' % topay) if topay else ''))
-            page.append({'n': number, 'title': stop.get('name', ''), 'what': 'PICK-UP: %s%s' % (note, (' · PAY $%.2f' % topay) if topay else ''), 'collect': False, 'pickup': True, 'pay': topay, 'lat': stop.get('lat'), 'lng': stop.get('lng'),
+            # 14 Dec 2026 (owner): or collect a payment here (no order): counted like cash on a delivery
+            try:
+                toget = round(float(stop.get('get') or 0), 2)
+            except Exception:
+                toget = 0.0
+            toget = toget if 0.005 < toget < 1000000 else 0.0
+            parts.append('%d) %s: PICK-UP, %s%s' % (number, stop.get('name', ''), note, ((', PAY $%.2f' % topay) if topay else '') + ((', COLLECT $%.2f' % toget) if toget else '')))
+            page.append({'n': number, 'title': stop.get('name', ''), 'what': 'PICK-UP: %s%s' % (note, ((' · PAY $%.2f' % topay) if topay else '') + ((' · COLLECT $%.2f' % toget) if toget else '')), 'collect': bool(toget), 'pickup': True, 'pay': topay, 'get': toget, 'partner': pp.id if pp else 0, 'lat': stop.get('lat'), 'lng': stop.get('lng'),
                          'people': [{'name': stop.get('name') or pp.display_name or '', 'phone': pp.phone or pp.commercial_partner_id.phone or '',
                                      'addr': ', '.join(x for x in [pp.street, pp.street2, pp.city] if x)}] if pp else []})
             continue
@@ -215,6 +221,18 @@ for run in records.sudo():
     if who in ('5', '7', 'owner') and run.x_state != 'cancel':
         for stop in stops:
             if stop.get('orders') is not None:
+                continue
+            if stop.get('pickup'):
+                # a payment to collect at a pick-up stop: a "To collect" entry for that contact, with no order. Left alone
+                # once the driver or the owner has handled it (an entry of this run for the contact that is not "expected").
+                try:
+                    pget = round(float(stop.get('get') or 0), 2)
+                except Exception:
+                    pget = 0.0
+                ppart = env['res.partner'].sudo().browse(int(stop.get('pickup') or 0)).exists()
+                if ppart and 0.005 < pget < 1000000 and not E.search([('x_run_id', '=', run.id), ('x_type', '=', 'cash'), ('x_sale_id', '=', False), ('x_partner_id', '=', ppart.id)], limit=1):
+                    E.create({'x_type': 'cash', 'x_state': 'expected', 'x_who': who if who in ('5', '7') else False, 'x_run_id': run.id,
+                              'x_partner_id': ppart.id, 'x_input': pget, 'x_note': 'Payment to collect at a pick-up stop (no order).'})
                 continue
             for item in [stop] + (stop.get('group') or []):
                 sale = env['stock.picking'].sudo().browse(int(item.get('picking') or 0)).exists().sale_id

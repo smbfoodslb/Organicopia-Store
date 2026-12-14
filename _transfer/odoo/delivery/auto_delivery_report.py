@@ -211,6 +211,26 @@ for rep in records.sudo():
                                                             'x_note': 'Paid by the driver at a pick-up stop of %s, out of the cash collected on the run. Reported on the stop-list page.' % (run.x_name or 'the run')})
                 elif paid_e and paid_e.x_state == 'review':
                     paid_e.write({'x_state': 'rejected', 'x_amount': 0.0, 'x_note': ('%s\n' % paid_e.x_note if paid_e.x_note else '') + ('Stop reported not picked up.' if rep.x_status == 'failed' else 'Reported again with nothing paid.')})
+            # 14 Dec 2026 (owner): a payment collected at a pick-up stop. x_cash "get=250.00" with "Picked up": the stop's
+            # "To collect" entry (no order, the contact of the stop) becomes "Cash received" waiting for the owner, like
+            # cash on a delivery; 0 marks it not collected. An entry already handled is left alone. No accounting here.
+            if pl and rep.x_status == 'delivered':
+                gp = env['res.partner'].sudo().browse(-pl.x_picking).exists()
+                gamt = None
+                for part in (rep.x_cash or '').split(','):
+                    if part.startswith('get='):
+                        try:
+                            gamt = round(float(part[4:]), 2)
+                        except Exception:
+                            gamt = None
+                gentry = env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'cash'), ('x_sale_id', '=', False), ('x_partner_id', '=', gp.id), ('x_state', '=', 'expected')], limit=1) if gp else False
+                if gentry and gamt is not None and 0 <= gamt < 1000000:
+                    if gamt < 0.005:
+                        gentry.write({'x_state': 'rejected', 'x_amount': 0.0, 'x_name': (gentry.x_name or '').replace('To collect:', 'Not collected:', 1)})
+                    else:
+                        gentry.write({'x_input': gamt, 'x_employee_id': int(gentry.x_who) if gentry.x_who else False, 'x_amount': -gamt, 'x_date': gentry.x_date or today,
+                                      'x_state': 'review', 'x_name': 'Cash received: %s - payment collected at a pick-up stop' % (gp.commercial_partner_id.name or gp.name or ''),
+                                      'x_note': ('%s\n' % gentry.x_note if gentry.x_note else '') + 'Reported by the driver on the stop-list page.'})
             # Cash collected at this stop (only with "Delivered"): x_cash is "saleId=amount,saleId=amount". Each amount goes
             # on the run's "To collect" entry of that order, which then becomes an ordinary "Cash received" entry waiting
             # for the owner, exactly as the tablet's Confirm received does; 0 marks it not collected. An entry the

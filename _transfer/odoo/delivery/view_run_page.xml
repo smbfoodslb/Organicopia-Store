@@ -77,7 +77,7 @@
           <t t-set="locked" t-value="bool(run.x_deliveries_done)"/>
           <!-- 4 Dec 2026 (owner): money the driver pays at pick-up stops, out of the cash he collected (expense entries "Paid at pick-up") -->
           <t t-set="paidmap" t-value="{e.x_partner_id.id: e for e in request.env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'expense'), ('x_name', 'like', 'Paid at pick-up')])}"/>
-          <t t-set="cashdone" t-value="{e.x_sale_id.id: e for e in request.env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'cash')])}"/>
+          <t t-set="cashdone" t-value="{(e.x_sale_id.id or -e.x_partner_id.id): e for e in request.env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'cash')])}"/>
           <div t-if="lines and locked" class="info">The manager has confirmed the deliveries of this run.</div>
           <div t-elif="lines and run.x_reported == 'all'" class="info">Every stop is reported. The manager will confirm the deliveries.</div>
           <div t-elif="lines" class="info">At each stop, tap Delivered or Not delivered. Where money is collected, check the amount first and change it if the customer paid a different amount. If the customer pays by Whish instead of cash, or cash instead of Whish, tap the blue line under the amount. The manager confirms afterwards.</div>
@@ -143,6 +143,15 @@
                   <div class="pn"><t t-if="st.get('pay')">Pay from the cash you collected on this run. If you pay a different amount, change it before you tap Picked up. It comes off the cash you hand over.</t><t t-else="">If you pay for what you pick up, type the amount before you tap Picked up. It comes off the cash you hand over. Leave it empty if you paid nothing.</t></div>
                 </div>
                 <div t-if="pe and pe.x_state in ('review', 'confirmed')" class="st ok">Paid here: $<t t-out="'%.2f' % pe.x_input"/></div>
+                <!-- 14 Dec 2026 (owner): a payment to collect at a pick-up stop (planned in the planner): the driver confirms
+                     the amount he received; it is counted like cash on a delivery -->
+                <t t-set="ge" t-value="cashdone.get(sl[0].x_picking) if pu and sl[0].x_picking &lt; 0 else False"/>
+                <div t-if="pu and not locked and st.get('get')" class="payb" style="border-color:#1f6b4f">
+                  <label style="color:#1f6b4f">You collect here ($)</label>
+                  <input type="number" inputmode="decimal" min="0" step="0.01" class="getin" t-att-value="('%.2f' % ge.x_input) if (ge and ge.x_state != 'rejected') else ('%.2f' % st['get'])"/>
+                  <div class="pn">A payment to receive from this customer. If you receive a different amount, change it before you tap Picked up. 0 = nothing received. It is added to the cash you hand over.</div>
+                </div>
+                <div t-if="ge and ge.x_state in ('review', 'confirmed')" class="st ok">Collected here: $<t t-out="'%.2f' % ge.x_input"/></div>
                 <t t-if="not locked">
                   <button type="button" t-attf-class="b ok #{'on' if r == 'delivered' else ''}" data-s="delivered"><t t-out="'Picked up' if pu else ('Dropped off' if fp else 'Delivered')"/></button>
                   <button type="button" t-attf-class="b no #{'on' if r == 'failed' else ''}" data-s="failed"><t t-out="'Not picked up' if pu else ('Not dropped off' if fp else 'Not delivered')"/></button>
@@ -264,6 +273,7 @@
             if (status === 'delivered') { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { var i = d.querySelector('input'), m = d.getAttribute('data-m'), o = d.getAttribute('data-o');
               if (m === 'cash') { cash.push(i.getAttribute('data-sale') + '=' + (parseFloat(i.value) || 0)); } else if (o === 'collect') { cash.push(i.getAttribute('data-sale') + '=whish'); } }); }
             var pin = box.querySelector('.payin'); if (status === 'delivered' &amp;&amp; pin) { cash.push('pay=' + (parseFloat(pin.value) || 0)); }
+            var gin = box.querySelector('.getin'); if (status === 'delivered' &amp;&amp; gin) { cash.push('get=' + (parseFloat(gin.value) || 0)); }
             fd.append('x_cash', cash.join(','));
             btn.disabled = true; box.querySelector('.err').hidden = true;
             fetch('/website/form/x_delivery_report', { method: 'POST', body: fd })
@@ -319,6 +329,7 @@
             if (ok) { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { if (d.getAttribute('data-m') === 'cash') { cash.push('$' + (parseFloat(d.querySelector('input').value) || 0).toFixed(2)); } else { wh += 1; } }); }
             if (cash.length) { lines.push('Cash received: ' + cash.join(' + ')); }
             var pin = box.querySelector('.payin'); if (ok &amp;&amp; pin) { var pv = parseFloat(pin.value) || 0; lines.push(pv > 0 ? 'You paid: $' + pv.toFixed(2) : 'You paid: nothing'); }
+            var gin = box.querySelector('.getin'); if (ok &amp;&amp; gin) { var gv = parseFloat(gin.value) || 0; lines.push(gv > 0 ? 'You collected: $' + gv.toFixed(2) : 'You collected: nothing'); }
             if (wh) { lines.push('Pays by Whish: nothing collected'); }
             if (!ok) { lines.push(note ? 'Reason: ' + note : 'No reason written'); var wn = box.querySelector('.went'); if (wn) { lines.push(wn.value === '0' ? 'You did NOT drive there: these km come off the run' : 'You drove there'); } }
             var q = document.getElementById('askq'), y = document.getElementById('asky');
