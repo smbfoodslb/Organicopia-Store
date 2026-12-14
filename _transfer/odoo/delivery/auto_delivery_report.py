@@ -224,6 +224,11 @@ for rep in records.sudo():
                         except Exception:
                             gamt = None
                 gentry = env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'cash'), ('x_sale_id', '=', False), ('x_partner_id', '=', gp.id), ('x_state', '=', 'expected')], limit=1) if gp else False
+                # 14 Dec 2026 (owner): the amount may not be known when the run is planned - the box is on every pick-up
+                # stop; an amount typed there with nothing planned makes the entry now (not for a second report of the stop)
+                if gp and not gentry and gamt is not None and 0.005 < gamt < 1000000 and not env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_type', '=', 'cash'), ('x_sale_id', '=', False), ('x_partner_id', '=', gp.id)], limit=1):
+                    gentry = env['x_staff_entry'].sudo().create({'x_type': 'cash', 'x_state': 'expected', 'x_who': run.x_who if run.x_who in ('5', '7') else False, 'x_run_id': run.id,
+                                                               'x_partner_id': gp.id, 'x_input': gamt, 'x_note': 'Payment collected at a pick-up stop (no order); no amount was planned.'})
                 if gentry and gamt is not None and 0 <= gamt < 1000000:
                     if gamt < 0.005:
                         gentry.write({'x_state': 'rejected', 'x_amount': 0.0, 'x_name': (gentry.x_name or '').replace('To collect:', 'Not collected:', 1)})
