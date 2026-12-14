@@ -21,9 +21,15 @@ for r in records:
         dup = env['account.payment'].sudo().search([('partner_id.commercial_partner_id', '=', partner.id), ('payment_type', '=', 'inbound'),
             ('state', 'in', ('in_process', 'paid')), ('date', '>=', day - datetime.timedelta(days=30)), ('date', '<=', day + datetime.timedelta(days=7)),
             ('amount', '>', amt0 - 0.005), ('amount', '<', amt0 + 0.005), ('id', 'not in', taken)], order='date desc, id desc')
-        if dup:
-            raise UserError('%s: %s already has payment %s (%.2f, %s, %s) recorded in Accounting. If it is this money, use "Confirm, payment already recorded" so it is not entered twice.' % (
-                r.x_name, partner.name, dup[0].name, dup[0].amount, dup[0].date.strftime('%d %b %Y'), dup[0].company_id.name))
+        # a warning, not a stop: many customers pay the same amount often. The first press leaves the entry to review
+        # with a note naming the payment; pressing again records the new payment (owner, 14 Dec 2026).
+        mark = 'Same amount as payment %s' % dup[0].name if dup else ''
+        if dup and mark not in (r.x_note or ''):
+            msg = '%s already has payment %s (%.2f, %s, %s) recorded in Accounting. If it is this money, use "Confirm, payment already recorded". If it is new money, press "Confirm and register payment" again.' % (
+                partner.name, dup[0].name, dup[0].amount, dup[0].date.strftime('%d %b %Y'), dup[0].company_id.name)
+            r.sudo().write({'x_note': ('%s\n' % r.x_note if r.x_note else '') + '%s (%.2f, %s): press "Confirm and register payment" again to record it as a new payment.' % (mark, dup[0].amount, dup[0].date.strftime('%d %b %Y'))})
+            action = {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {'title': 'Same amount already recorded', 'message': msg, 'type': 'warning', 'sticky': True, 'next': {'type': 'ir.actions.act_window_close'}}}
+            continue
         unpaid = env['account.move'].sudo().search([('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('payment_state', 'in', ('not_paid', 'partial')),
             ('commercial_partner_id', '=', partner.id)], order='invoice_date, id')
         if not unpaid:
