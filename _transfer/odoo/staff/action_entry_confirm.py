@@ -28,7 +28,7 @@ for r in records:
             msg = '%s already has payment %s (%.2f, %s, %s) recorded in Accounting. If it is this money, use "Confirm, payment already recorded". If it is new money, press "Confirm and register payment" again.' % (
                 partner.name, dup[0].name, dup[0].amount, dup[0].date.strftime('%d %b %Y'), dup[0].company_id.name)
             r.sudo().write({'x_note': ('%s\n' % r.x_note if r.x_note else '') + '%s (%.2f, %s): press "Confirm and register payment" again to record it as a new payment.' % (mark, dup[0].amount, dup[0].date.strftime('%d %b %Y'))})
-            action = {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {'title': 'Same amount already recorded', 'message': msg, 'type': 'warning', 'sticky': True, 'next': {'type': 'ir.actions.act_window_close'}}}
+            action = {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {'title': 'Same amount already recorded', 'message': msg, 'type': 'warning', 'sticky': True, 'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'}}}
             continue
         unpaid = env['account.move'].sudo().search([('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('payment_state', 'in', ('not_paid', 'partial')),
             ('commercial_partner_id', '=', partner.id)], order='invoice_date, id')
