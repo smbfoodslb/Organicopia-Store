@@ -39,14 +39,13 @@ function coords(address) {
 
 // 18 Dec 2026 (owner): a shared named place (e.g. "Villa Saliba", iPhone links ending ?g_st=iw) redirects to a page
 // whose address carries the place's name and id but no coordinates. The page itself does: its preview image is drawn
-// around the place (markers= / center=) and its start-up data opens the map on it. Read them, in that order.
+// around the place (markers=) and its start-up data opens the map on it. Read them, in that order. Not center=:
+// on a real place page (The Organic Spot, 18 Dec) the page's center= pointed at a default spot in the USA.
 function pageCoords(html) {
   let s = String(html || '').replace(/&amp;/g, '&');
   try { s = s.replace(/%2C/gi, ','); } catch (e) { /* keep */ }
   let m = s.match(/[?&]markers=(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
   if (m) return { where: 'markers', at: pair(m[1], m[2]) };
-  m = s.match(/[?&]center=(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
-  if (m) return { where: 'center', at: pair(m[1], m[2]) };
   m = s.match(/APP_INITIALIZATION_STATE=\[\[\[-?\d+(?:\.\d+)?,(-?\d+\.\d+),(-?\d+\.\d+)\]/);
   if (m) return { where: 'init', at: pair(m[2], m[1]) };
   return null;
