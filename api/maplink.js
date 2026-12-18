@@ -105,6 +105,36 @@ function cidOf(s) {
   return m ? BigInt('0x' + m[1]).toString() : null;
 }
 
+// 18 Dec 2026 (owner): business listings (".../maps/place/The+Organic+spot,+Sehayleh/data=...0x...:0x<cid>...") carry
+// no coordinates and no plus code. With a Google Places key in the Vercel setting GOOGLE_PLACES_KEY (never in this
+// repository), the place is looked up by its name inside Lebanon; the result whose Google Maps link carries the same
+// place id (cid) is taken, else the only result. Without the key nothing changes.
+async function placesLookup(address) {
+  const key = process.env.GOOGLE_PLACES_KEY;
+  if (!key) return null;
+  let s = address;
+  try { s = decodeURIComponent(address.replace(/\+/g, ' ')); } catch (e) { /* keep */ }
+  let name = '';
+  let m = s.match(/\/maps\/place\/([^/@?]+)/);
+  if (m) name = m[1];
+  if (!name) { m = s.match(/[?&]q=([^&]+)/); if (m) name = m[1]; }
+  name = name.trim();
+  if (!name || /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(name)) return null;
+  const cid = cidOf(address);
+  const r = await fetch('https://places.googleapis.com/v1/places:searchText', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'places.location,places.googleMapsUri' },
+    body: JSON.stringify({ textQuery: name, pageSize: 5, locationRestriction: { rectangle: { low: { latitude: 33.0, longitude: 35.0 }, high: { latitude: 34.75, longitude: 36.7 } } } }),
+  });
+  if (!r.ok) return null;
+  const places = ((await r.json()) || {}).places || [];
+  let hit = cid ? places.find((p) => String(p.googleMapsUri || '').indexOf('cid=' + cid) >= 0) : null;
+  if (!hit && places.length === 1) hit = places[0];
+  if (!hit || !hit.location) return null;
+  const at = pair(String(hit.location.latitude), String(hit.location.longitude));
+  return at && inLebanon(at.lat, at.lng) ? at : null;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const UA = { 'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36', 'accept-language': 'en' };
 
@@ -125,6 +155,9 @@ async function resolve(link) {
     try { q = decodeURIComponent(address.replace(/\+/g, '%2B')); } catch (e) { /* keep */ }
     const pc = plusCode(q.replace(/%2B/g, '+'));
     if (pc) { found = pc; from = 'plus code'; }
+  }
+  if (!found) {
+    try { const pl = await placesLookup(address); if (pl) { found = pl; from = 'places'; } } catch (e) { /* no key or no answer */ }
   }
   const cid = found ? null : cidOf(address);
   if (cid) {
