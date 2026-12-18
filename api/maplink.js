@@ -51,6 +51,60 @@ function pageCoords(html) {
   return null;
 }
 
+
+// 18 Dec 2026: Google sends a shared named place to an address with no coordinates. Two ways out, no key needed:
+//  (a) a plus code in it ("q=4MM3+PXC Saliba Residence, Edde"): decoded here; the dropped first digits are filled in
+//      with the candidate that falls inside Lebanon (nearest the middle of the country if more than one does);
+//  (b) the place's id ("0x...:0x<cid>"): maps.google.com/?cid=<cid> is asked, and its redirect read for coordinates.
+const OLC = '23456789CFGHJMPQRVWX';
+const LEB = [[34.70,35.95],[34.66,36.35],[34.55,36.62],[34.20,36.62],[34.00,36.50],[33.83,36.40],[33.60,36.07],
+  [33.40,35.95],[33.27,35.82],[33.10,35.63],[33.05,35.30],[33.08,35.05],[33.37,35.12],[33.56,35.30],[33.90,35.42],
+  [34.12,35.57],[34.30,35.62],[34.45,35.75],[34.60,35.90]];
+function inLebanon(lat, lng) {
+  let inside = false;
+  for (let i = 0, j = LEB.length - 1; i < LEB.length; j = i++) {
+    const [ai, oi] = LEB[i], [aj, oj] = LEB[j];
+    if ((oi > lng) !== (oj > lng) && lat < (aj - ai) * (lng - oi) / (oj - oi) + ai) inside = !inside;
+  }
+  return inside;
+}
+function olcDecode(code) {   // full code, returns the centre
+  const c = code.replace('+', '').toUpperCase();
+  let lat = -90, lng = -180, res = 20;
+  for (let i = 0; i < Math.min(c.length, 10); i += 2) {
+    lat += OLC.indexOf(c[i]) * res; lng += OLC.indexOf(c[i + 1]) * res;
+    if (i + 2 < Math.min(c.length, 10)) res /= 20;
+  }
+  let hLat = res, hLng = res;
+  if (c.length > 10) { const v = OLC.indexOf(c[10]); hLat = res / 5; hLng = res / 4; lat += Math.floor(v / 4) * hLat; lng += (v % 4) * hLng; }
+  return [lat + hLat / 2, lng + hLng / 2];
+}
+function olcPrefix(lat, lng, n) {
+  let a = lat + 90, o = lng + 180, res = 20, out = '';
+  for (let i = 0; i < n; i += 2) { const da = Math.floor(a / res), do_ = Math.floor(o / res); out += OLC[da] + OLC[do_]; a -= da * res; o -= do_ * res; res /= 20; }
+  return out;
+}
+function plusCode(s) {
+  const m = String(s).match(/(?:^|[^0-9A-Z])([2-9CFGHJMPQRVWX]{4,8})\+([2-9CFGHJMPQRVWX]{2,3})(?![0-9A-Z])/i);
+  if (!m) return null;
+  const head = m[1].toUpperCase(), tail = m[2].toUpperCase();
+  if (head.length === 8) { const [a, o] = olcDecode(head + '+' + tail); return inLebanon(a, o) ? pair(String(a.toFixed(7)), String(o.toFixed(7))) : null; }
+  const drop = 8 - head.length, step = drop === 4 ? 1 : 20;   // 4 digits dropped = 1 degree, 2 = 20 degrees
+  const [a0, o0] = olcDecode(olcPrefix(33.85, 35.85, drop) + head + '+' + tail);
+  let best = null;
+  for (const da of [-1, 0, 1]) for (const dO of [-1, 0, 1]) {
+    const a = a0 + da * step, o = o0 + dO * step;
+    if (!inLebanon(a, o)) continue;
+    const d = Math.abs(a - 33.85) + Math.abs(o - 35.85);
+    if (!best || d < best.d) best = { a, o, d };
+  }
+  return best ? pair(best.a.toFixed(7), best.o.toFixed(7)) : null;
+}
+function cidOf(s) {
+  const m = String(s).match(/0x[0-9a-f]+:0x([0-9a-f]+)/i);
+  return m ? BigInt('0x' + m[1]).toString() : null;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const UA = { 'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36', 'accept-language': 'en' };
 
@@ -65,6 +119,26 @@ async function resolve(link) {
     if (!GOOGLE.test(new URL(address).hostname)) return { found: null, address: address, from: 'left google' };
     found = coords(address);
     if (found) from = 'address';
+  }
+  if (!found) {
+    let q = address;
+    try { q = decodeURIComponent(address.replace(/\+/g, '%2B')); } catch (e) { /* keep */ }
+    const pc = plusCode(q.replace(/%2B/g, '+'));
+    if (pc) { found = pc; from = 'plus code'; }
+  }
+  const cid = found ? null : cidOf(address);
+  if (cid) {
+    let a2 = 'https://maps.google.com/?cid=' + cid;
+    for (let i = 0; i < 5 && !found; i++) {
+      const r = await fetch(a2, { redirect: 'manual', headers: UA });
+      const next = r.headers.get('location');
+      if (r.status < 300 || r.status >= 400 || !next) break;
+      a2 = new URL(next, a2).toString();
+      if (!GOOGLE.test(new URL(a2).hostname)) break;
+      found = coords(a2);
+      if (found) from = 'place id';
+    }
+    if (!found) address = a2;
   }
   if (!found && GOOGLE.test(new URL(address).hostname)) {
     const r = await fetch(address, { redirect: 'follow', headers: UA });
