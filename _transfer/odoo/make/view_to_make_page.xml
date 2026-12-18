@@ -92,6 +92,8 @@
           <t t-set="olines" t-value="{o.id: list(o.order_line.sorted(lambda l: (l.sequence, l.id))) for o in (moves.mapped('sale_line_id.order_id') | waits.mapped('order_id'))}"/>
           <t t-set="lnote" t-value="{L[j].id: ' / '.join([(L[i].name or '').strip() for i in range(j + 1, len(L)) if L[i].display_type == 'line_note' and not [k for k in range(j + 1, i) if L[k].display_type != 'line_note']]) for L in olines.values() for j in range(len(L)) if not L[j].display_type}"/>
           <t t-set="rows" t-value="[dict(r, nt=list(dict.fromkeys([(m.sale_line_id.order_id.name, lnote.get(m.sale_line_id.id)) for m in r['mv'] if lnote.get(m.sale_line_id.id)] + [(l.order_id.name, lnote.get(l.id)) for l in waits if l.product_id.id == r['p'].id and lnote.get(l.id)] + [(g.picking_id.name + ' (' + g.picking_id.sale_id.name + ')', 'handed to the courier on ' + str(g.picking_id.sale_id.x_courier_handed) + ', delivery not validated yet; its ' + ('%g' % g.product_uom_qty) + ' not counted as on hand. Validate the delivery once delivered.') for g in gone if g.product_id.id == r['p'].id]))) for r in rows]"/>
+          <!-- 18 Dec 2026 (owner): the order's internal note (never printed) shows on each product row of that order -->
+          <t t-set="rows" t-value="[dict(r, nt=list(dict.fromkeys(r['nt'] + [(m.sale_line_id.order_id.name, 'Internal note: ' + m.sale_line_id.order_id.x_internal_note.strip()) for m in r['mv'] if m.sale_line_id.order_id.x_internal_note] + [(l.order_id.name, 'Internal note: ' + l.order_id.x_internal_note.strip()) for l in waits if l.product_id.id == r['p'].id and l.order_id.x_internal_note]))) for r in rows]"/>
           <!-- owner only: what SMBF lacks for its own deliveries and smbfoods can spare after its own (Route A, action_route_a_bring.py) -->
           <t t-set="rows" t-value="[dict(r, bring=max(0, min(max(0, r['dem3'] - r['h3'] - r['mk3']), max(0, r['h1'] - r['dem1'])))) for r in rows]"/>
           <t t-set="owner" t-value="30 in E.user.all_group_ids.ids"/>
@@ -150,8 +152,8 @@
             <div class="oh">Bring something else from smbfoods</div>
             <div class="st" style="margin-bottom:8px">For anything not listed on this page, for example labels or packaging. Search a product, add it and set the quantity.</div>
             <input type="search" id="xq" class="xq" placeholder="Product name or reference" autocomplete="off"/>
-            <ul id="xres" class="xres"></ul>
-            <ul id="xsel"></ul>
+            <ul id="xres" class="xres"/>
+            <ul id="xsel"/>
             <button type="button" class="btn" id="xbtn" hidden="hidden">Bring from smbfoods</button>
           </div>
           <div class="chips">
@@ -166,7 +168,7 @@
           <div class="tbl">
             <div t-if="not rows" class="empty">Nothing is waiting to be delivered.</div>
             <table t-else="">
-              <thead><tr><th>Product</th><th>Late</th><th>Today</th><th>Tomorrow</th><th>Later</th><th>Ordered</th><th>Awaiting</th><th>In stock</th><th>Being made</th><th>To make / get</th><th></th></tr></thead>
+              <thead><tr><th>Product</th><th>Late</th><th>Today</th><th>Tomorrow</th><th>Later</th><th>Ordered</th><th>Awaiting</th><th>In stock</th><th>Being made</th><th>To make / get</th><th/></tr></thead>
               <tbody>
                 <t t-foreach="rows" t-as="r">
                   <tr class="p" t-att-data-need="1 if r['need'] &gt; 0 else 0" t-att-data-kind="'make' if r['bom'] else 'buy'">
@@ -279,7 +281,7 @@
               }).catch(function(e){ul.innerHTML='';ul.appendChild(el('li','err',e.message));});}
             xq.addEventListener('input',function(){clearTimeout(xt);xt=setTimeout(xfind,300);});
             $('xbtn').addEventListener('click',function(){var items=[],txt=[],bad='';
-              Object.keys(xs).forEach(function(k){var s=xs[k];if(s.qty&lt;=0){return;}if(s.qty>s.free+0.0005){bad=bad||(s.name+': only '+s.free+' free in smbfoods, '+s.qty+' entered.');}items.push([+k,s.qty]);txt.push(s.qty+' '+s.uom+' × '+s.name);});
+              Object.keys(xs).forEach(function(k){var s=xs[k];if(s.qty&lt;=0){return;}if(s.qty&gt;s.free+0.0005){bad=bad||(s.name+': only '+s.free+' free in smbfoods, '+s.qty+' entered.');}items.push([+k,s.qty]);txt.push(s.qty+' '+s.uom+' × '+s.name);});
               if(bad||!items.length){show('Check the quantities',bad||'Every quantity is 0: there is nothing to bring.','',false,function(){});$('dok').hidden=true;return;}
               plan(+$('xtra').getAttribute('data-ra'),items,function(extra){show('Bring from smbfoods to SMBF?','From smbfoods:\n'+txt.join('\n')+extra+'\n\nThis posts one invoice in smbfoods and one bill in SMBF.','Yes, bring them',false,function(){
                 rpc('ir.actions.server','run',[[+$('xtra').getAttribute('data-ra')]],{context:{smb_bring:items,smb_move:[],smb_gather:1,allowed_company_ids:[3,1]}}).then(function(res){$('dt').textContent='Done';$('dm').textContent=(res&amp;&amp;res.params&amp;&amp;res.params.message)||'Done.';$('dok').hidden=true;$('dno').textContent='Close';run=null;}).catch(fail);});});});}

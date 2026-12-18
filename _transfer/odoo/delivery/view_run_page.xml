@@ -58,6 +58,14 @@
         .askq{font-size:19px;font-weight:700;color:#123d36;margin-bottom:6px}.askq.no{color:#9b1c1c}
         .askd{color:#34443f;margin-bottom:14px}.askr{display:block;width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:2px solid #9b1c1c;border-radius:8px;margin:0 0 12px}.askr[hidden]{display:none}.askb .b:disabled{opacity:.45}
         .askb .b{display:block;width:100%;margin:0 0 8px;padding:13px}
+        .what.fly{background:#fde8e5;color:#8e2a20;font-weight:700}
+        .fo{border:2px solid #c0392b;border-radius:9px;background:#fdf0ee;padding:10px 12px;margin:10px 0 4px}
+        .foh{color:#8e2a20;margin-bottom:6px}
+        .foi{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid #f1c9c3}
+        .fon{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+        .fos{color:#5b6b67;font-size:.9em}
+        .dnote{background:#e6f0fb;border:2px solid #6d9bd1;border-radius:9px;padding:9px 12px;margin:10px 0 4px;color:#1d3f66;white-space:pre-wrap}
+        .dnh{font-weight:700;margin-bottom:3px}
         .gone{background:#fff;border:1px solid #d5e0dd;border-radius:9px;padding:16px;margin-top:30px;text-align:center}
       </style>
     </head>
@@ -98,8 +106,28 @@
                 <div class="n" t-out="st['n']"/>
                 <div>
                   <div class="t" t-out="st['title']"/>
-                  <div t-if="st['what']" t-attf-class="what #{'c' if st['collect'] else ''}" t-out="st['what']"/>
+                  <div t-if="st['what'] and not st.get('fly')" t-attf-class="what #{'c' if st['collect'] else ''}" t-out="st['what']"/>
+                  <t t-if="st.get('fly')">
+                    <t t-set="fso" t-value="([x for x in json.loads(run.x_stop_order or '[]') if x.get('courier') and x.get('name') == st['title']] or [{}])[0]"/>
+                    <t t-set="fords" t-value="fso.get('orders') or []"/>
+                    <div class="what fly" t-out="'%d %s to hand over' % (len(fords), 'order' if len(fords) == 1 else 'orders')"/>
+                  </t>
                 </div>
+              </div>
+              <!-- 18 Dec 2026 (owner): a courier drop-off lists every order to hand over, one per line, so the driver can count the bags -->
+              <div t-if="st.get('fly')" class="fo">
+                <div class="foh">Hand over <b t-out="len(fords)"/> <t t-out="'order' if len(fords) == 1 else 'orders'"/> to <t t-out="st['title'].replace(' drop-off', '')"/>. Check you have each one:</div>
+                <t t-foreach="fords" t-as="fo">
+                  <t t-set="fpk" t-value="request.env['stock.picking'].sudo().browse(int(fo.get('picking') or 0)).exists()"/>
+                  <t t-set="fsale" t-value="fpk.sale_id"/>
+                  <div class="foi">
+                    <span class="fon" t-out="fo_index + 1"/>
+                    <div>
+                      <div><b t-out="fo.get('order')"/> · <t t-out="fo.get('name')"/></div>
+                      <div class="fos"><t t-out="fsale.partner_shipping_id.city or ''"/><t t-if="fsale and fsale.x_courier_collects and fsale.x_courier_due &gt; 0.005"> · courier collects $<t t-out="'%.2f' % fsale.x_courier_due"/></t></div>
+                    </div>
+                  </div>
+                </t>
               </div>
               <t t-foreach="st['people']" t-as="p">
                 <div class="p">
@@ -108,6 +136,12 @@
                   <a t-if="p['phone']" t-attf-href="tel:#{p['phone'].replace(' ', '')}" t-out="p['phone']"/>
                 </div>
               </t>
+              <!-- 18 Dec 2026 (owner): the orders' "Note for the driver" (never printed; the internal note is not shown here) -->
+              <t t-set="dso" t-value="json.loads(run.x_stop_order or '[]')"/>
+              <t t-set="dse" t-value="(dso[st['n'] - 1:st['n']] or [{}])[0] if (dso[st['n'] - 1:st['n']] or [{}])[0].get('name') == st['title'] else ([x for x in dso if x.get('name') == st['title']] or [{}])[0]"/>
+              <t t-set="dpk" t-value="[int(x.get('picking') or 0) for x in [dse] + (dse.get('group') or []) + (dse.get('orders') or [])]"/>
+              <t t-set="dnotes" t-value="[(o.name, o.x_driver_note.strip()) for o in request.env['stock.picking'].sudo().browse([i for i in dpk if i &gt; 0]).exists().mapped('sale_id') if o.x_driver_note and o.x_driver_note.strip()]"/>
+              <div t-if="dnotes" class="dnote"><div class="dnh">Note for the driver</div><div t-foreach="dnotes" t-as="dn"><t t-if="len(dnotes) &gt; 1"><b t-out="dn[0]"/>: </t><t t-out="dn[1]"/></div></div>
               <t t-set="sl" t-value="lines.filtered(lambda l: l.x_stop == st['n'])"/>
               <div t-if="sl" class="rep" t-att-data-stop="st['n']" t-att-data-pick="'1' if st.get('pickup') else None" t-att-data-fly="'1' if sl[0].x_picking == 0 else None" t-att-data-rep="sl[0].x_report or None">
                 <t t-set="r" t-value="sl[0].x_report"/>
@@ -328,8 +362,8 @@
             var wh = 0;
             if (ok) { Array.prototype.forEach.call(box.querySelectorAll('.cash'), function (d) { if (d.getAttribute('data-m') === 'cash') { cash.push('$' + (parseFloat(d.querySelector('input').value) || 0).toFixed(2)); } else { wh += 1; } }); }
             if (cash.length) { lines.push('Cash received: ' + cash.join(' + ')); }
-            var pin = box.querySelector('.payin'); if (ok &amp;&amp; pin) { var pv = parseFloat(pin.value) || 0; lines.push(pv > 0 ? 'You paid: $' + pv.toFixed(2) : 'You paid: nothing'); }
-            var gin = box.querySelector('.getin'); if (ok &amp;&amp; gin) { var gv = parseFloat(gin.value) || 0; if (gv > 0) { lines.push('You collected: $' + gv.toFixed(2)); } }
+            var pin = box.querySelector('.payin'); if (ok &amp;&amp; pin) { var pv = parseFloat(pin.value) || 0; lines.push(pv &gt; 0 ? 'You paid: $' + pv.toFixed(2) : 'You paid: nothing'); }
+            var gin = box.querySelector('.getin'); if (ok &amp;&amp; gin) { var gv = parseFloat(gin.value) || 0; if (gv &gt; 0) { lines.push('You collected: $' + gv.toFixed(2)); } }
             if (wh) { lines.push('Pays by Whish: nothing collected'); }
             if (!ok) { lines.push(note ? 'Reason: ' + note : 'No reason written'); var wn = box.querySelector('.went'); if (wn) { lines.push(wn.value === '0' ? 'You did NOT drive there: these km come off the run' : 'You drove there'); } }
             var q = document.getElementById('askq'), y = document.getElementById('asky');

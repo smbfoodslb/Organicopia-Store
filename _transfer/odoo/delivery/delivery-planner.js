@@ -54,7 +54,7 @@
     '.sub{color:#5b6f6a;margin:0 0 12px}.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.row label{flex:1 1 120px;font-size:12px;color:#5b6f6a}' +
     'select,input[type=date]{width:100%;padding:7px;border:1px solid #b9c9c5;border-radius:6px;font:inherit;background:#fff;box-sizing:border-box}' +
     '.dayhead{font-weight:600;color:#123d36;border-bottom:2px solid #123d36;padding:2px 2px 4px;margin:14px 0 8px}' +
-    '.grp{border:2px solid #1d6b3f;border-radius:10px;padding:6px 6px 0;margin-bottom:9px;background:#eef6f2}.grphead{font-weight:600;color:#123d36;margin:2px 4px 6px}' +
+    '.grp{border:2px solid #1d6b3f;border-radius:10px;padding:6px 6px 0;margin-bottom:9px;background:#eef6f2}.grphead{font-weight:600;color:#123d36;margin:2px 4px 6px}.nt{white-space:pre-wrap;font-size:12px;border-radius:6px;padding:4px 7px;margin:4px 0}.nt.in{background:#fff4d6;border:1px solid #e0a800;color:#5c4400}.nt.dr{background:#e6f0fb;border:1px solid #6d9bd1;color:#1d3f66}' +
     '.stop{background:#fff;border:1px solid #d5e0dd;border-radius:8px;padding:9px 10px;margin-bottom:7px}.stop.off{opacity:.6}.stop b{color:#123d36}' +
     '.top{display:flex;gap:8px;align-items:flex-start}.top input{margin-top:3px}.grow{flex:1;min-width:0}.addr{color:#5b6f6a;font-size:12.5px}' +
     '.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;margin:3px 4px 0 0;background:#e6efed;color:#35544e}' +
@@ -97,7 +97,7 @@
       /* where the run starts (owner, 30 Nov 2026): at the shop, at a first delivery and then the shop, or at another place */
       if (S.run && S.run.x_start) { S.start.mode = S.run.x_start; if (S.run.x_start === 'other') { S.start.lat = S.run.x_start_lat; S.start.lng = S.run.x_start_lng; } if (S.run.x_start === 'first') { try { S.start.first = JSON.parse(S.run.x_stop_order || '[]')[0].picking; } catch (e) { S.start.mode = 'shop'; } } }
       if (!picks.length) { return []; }
-      return rpc('sale.order', 'read', [picks.map(function (p) { return p.sale_id[0]; })], { fields: ['name', 'carrier_id', 'invoice_status', 'amount_total', 'website_id', 'x_delivered_by', 'pricelist_id', 'x_courier_handed', 'x_courier_id', 'x_collect', 'x_amount_open', 'x_collect_amount', 'x_ready_at'] }).then(function (orders) {
+      return rpc('sale.order', 'read', [picks.map(function (p) { return p.sale_id[0]; })], { fields: ['name', 'carrier_id', 'invoice_status', 'amount_total', 'website_id', 'x_delivered_by', 'pricelist_id', 'x_courier_handed', 'x_courier_id', 'x_collect', 'x_amount_open', 'x_collect_amount', 'x_ready_at', 'x_internal_note', 'x_driver_note'] }).then(function (orders) {
         var om = {}; orders.forEach(function (o) { om[o.id] = o; });
         picks = picks.filter(function (p) { var o = om[p.sale_id[0]]; return o && !(o.carrier_id && o.carrier_id[0] === PICKUP_CARRIER) && o.x_delivered_by !== 'courier_pickup' && o.x_delivered_by !== 'pickup' && !(o.x_delivered_by === 'courier' && o.x_courier_handed) && p.partner_id; });
         /* One order = one delivery for the driver, even when Odoo prepares it from two warehouses (two transfers).
@@ -119,7 +119,7 @@
             var mine = saved.indexOf(p.id) >= 0 || more.some(function (q) { return saved.indexOf(q.id) >= 0; });
             return {
               id: p.id, picking: p.name, more: more.map(function (q) { return { id: q.id, name: q.name }; }), order: o.name, sale: o.id, fly: o.x_delivered_by === 'courier' ? (o.x_courier_id && courier(o.x_courier_id[0]) ? o.x_courier_id[0] : (S.couriers[0] ? S.couriers[0].cid : 0)) : 0, retail: !!(o.pricelist_id && o.pricelist_id[0] === 27),
-              collect: o.x_collect || ((o.pricelist_id && o.pricelist_id[0] === 27) ? 'collect' : 'account'), due: o.invoice_status === 'invoiced' ? o.x_amount_open : o.amount_total, custom: o.x_collect_amount || 0, total: o.amount_total, partner: c.id, parent: c.parent_id ? c.parent_id[0] : 0, mate: c.x_delivers_with ? c.x_delivers_with[0] : 0, g: p.id,
+              collect: o.x_collect || ((o.pricelist_id && o.pricelist_id[0] === 27) ? 'collect' : 'account'), due: o.invoice_status === 'invoiced' ? o.x_amount_open : o.amount_total, custom: o.x_collect_amount || 0, inote: o.x_internal_note || '', dnote: o.x_driver_note || '', total: o.amount_total, partner: c.id, parent: c.parent_id ? c.parent_id[0] : 0, mate: c.x_delivers_with ? c.x_delivers_with[0] : 0, g: p.id,
               /* a delivery address is shown with its customer: "Balance Food Center, Harouf" - three customers can each
                  have an address called "Harouf" (owner, 24 Nov 2026) */
               /* 25 Nov 2026: the customer's "Short name for deliveries" replaces its full name here ("Balance Center, Harouf"),
@@ -446,11 +446,14 @@
   }
 
   function render() {
+    /* 16 Dec 2026 (owner): returns and pick-ups that drivers reported and that are still "To enter" are shown at the top of the
+       planner, so they are not forgotten (Deliveries > Returns and pick-ups). Counted once when the page opens. */
+    if (S.retn === undefined) { S.retn = 0; rpc('x_delivery_return', 'search_count', [[['x_state', '=', 'new']]], {}).then(function (n) { S.retn = n || 0; if (S.retn) { render(); } }).catch(function () { }); }
     var side = document.getElementById('side'); if (!side) { return; }
     var keep = { who: (document.getElementById('who') || {}).value, veh: (document.getElementById('veh') || {}).value, day: (document.getElementById('day') || {}).value };
     var who = keep.who || (S.run && S.run.x_who) || '7', veh = keep.veh || (S.run && S.run.x_vehicle) || 'melissa' /* 2 Dec 2026 (owner): a new run starts with Serge driving Melissa's car */, day = keep.day || (S.run && S.run.x_date) || today();
     var opt = function (v, t, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + t + '</option>'; };
-    var h = '<h1>Delivery planner</h1><p class="sub">Open deliveries, shop to stops and back. Pickup orders are left out. Courier drop off orders become one drop-off stop per courier; orders marked Courier pick-up, or already handed to the courier, are left out.</p>';
+    var h = (S.retn ? '<div style="background:#fff4d6;border:1px solid #e0a800;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-weight:600">' + S.retn + (S.retn === 1 ? ' return or pick-up' : ' returns or pick-ups') + ' to enter. <a href="/odoo/action-1568" target="_top">Open the list</a></div>' : '') + '<h1>Delivery planner</h1><p class="sub">Open deliveries, shop to stops and back. Pickup orders are left out. Courier drop off orders become one drop-off stop per courier; orders marked Courier pick-up, or already handed to the courier, are left out.</p>';
     /* 3 Dec 2026 (owner): every open run carries its number (the one in the link), its number of stops (no time: the number is the identifier), and the
        list of the other open runs stays on screen while one is being edited - two runs of the same day and driver share a name */
     var runLabel = function (r) {
@@ -494,7 +497,7 @@
     else if (nHid === S.stops.length) { h += '<div class="box">No order is marked Ready yet.</div>'; }
     /* Orders that are one stop are drawn together in one box, so the list shows stops, not orders (owner, 24 Nov 2026). */
     var drawn = {}, boxes = [];
-    S.stops.forEach(function (s) { if (drawn[s.id]) { return; } var m = s.on && !s.fly ? members(s.g) : [s]; if (m.indexOf(s) < 0) { m = [s]; } m.forEach(function (x) { drawn[x.id] = 1; }); if (!hid(s)) { boxes.push(m); } });
+    S.stops.forEach(function (s) { if (drawn[s.id]) { return; } var m = s.on && !s.fly ? members(s.g) : s.on && s.fly ? S.stops.filter(function (o) { return o.on && o.fly === s.fly; }) : [s];  /* 18 Dec 2026 (owner): one courier's ticked orders are drawn as one drop-off stop */ if (m.indexOf(s) < 0) { m = [s]; } m.forEach(function (x) { drawn[x.id] = 1; }); if (!hid(s)) { boxes.push(m); } });
     /* 4 Dec 2026 (owner): a heading wherever the scheduled date changes, so the list reads day by day */
     var lastDay = null, runDay = pickDay();
     var dayKey = function (x) { return x.pick ? (S.run ? 'In this run' : 'Pick-up stops') : x.inRun ? 'In this run' : !x.sched ? 'No date' : nice(x.sched) + (x.sched < runDay ? ' · late' : x.sched === runDay ? ' · the run\'s day' : ''); };
@@ -504,7 +507,7 @@
         h += '<div class="dayhead">' + esc(k) + ' <span class="leg">(' + nk + (nk === 1 ? ' stop' : ' stops') + ')</span></div>'; }
       if (m.length > 1) {
         var tot = 0; m.forEach(function (x) { if (x.collect === 'collect') { tot += x.custom > 0.005 ? x.custom : (x.invoiced && x.due < 0.005 ? 0 : x.due); } });
-        h += '<div class="grp"><div class="grphead">One stop · ' + esc(names(m[0])) + ' · ' + m.length + ' orders' + (tot > 0.005 ? ' · <span class="tag bad">Collect $' + money(tot) + ' in total</span>' : '') + '</div>';
+        h += (m[0].fly ? '<div class="grp" style="border-color:#c0392b;background:#fdf0ee"><div class="grphead" style="color:#8e2a20">One stop · ' + esc(((courier(m[0].fly) || {}).cname || 'Courier') + ' drop-off') : '<div class="grp"><div class="grphead">One stop · ' + esc(names(m[0]))) + ' · ' + m.length + ' orders' + (tot > 0.005 ? ' · <span class="tag bad">Collect $' + money(tot) + ' in total</span>' : '') + '</div>';
       }
       m.forEach(function (s) {
       if (s.pick) {
@@ -522,6 +525,8 @@
       }
       h += '<div class="stop' + (s.on ? '' : ' off') + '"><div class="top"><input type="checkbox" data-a="tick" data-id="' + s.id + '"' + (s.on ? ' checked' : '') + '><div class="grow"><b>' + esc(s.name) + '</b> · ' + esc(s.order) + ' · $' + money(s.total) +
         '<div class="addr">' + esc(s.addr || 'No address') + (s.phone ? ' · ' + esc(s.phone) : '') + '</div>' +
+        /* 18 Dec 2026 (owner): the order's internal note and note for the driver (never printed) */
+        (s.inote ? '<div class="nt in"><b>Internal note:</b> ' + esc(s.inote) + '</div>' : '') + (s.dnote ? '<div class="nt dr"><b>Note for the driver:</b> ' + esc(s.dnote) + '</div>' : '') +
         '<span class="tag ' + (s.packed ? 'ok">Ready ' + esc(readyAt(s.packed)) : 'warn">Not ready') + '</span>' + (s.ready ? '' : '<span class="tag warn">Waiting for stock</span>') + (s.sched ? '<span class="tag' + (s.sched < pickDay() ? ' bad">Late · was due ' : s.sched === pickDay() ? ' ok">Due ' : ' bad">Due ' /* 2 Dec 2026 (owner): a date that is not the run's day is red, only the run's own day is green */) + esc(nice(s.sched)) + '</span>' : '') + (s.more && s.more.length ? '<span class="tag">' + (s.more.length + 1) + ' warehouses, one delivery</span>' : '') + '<span class="tag ' + (s.invoiced ? 'ok">Invoiced' : 'warn">Not invoiced') + '</span><span class="tag">' + esc(s.company) + '</span>' + payTag(s) +
         (s.other ? '<span class="tag warn">In ' + esc(s.other) + '</span>' : '') +
         (function () { var m = s.on && !s.fly ? members(s.g) : []; return m.length > 1 ? '<span class="tag ok">One stop with ' + esc(m.filter(function (o) { return o !== s; }).map(function (o) { return (o.name === s.name ? '' : o.name + ' ') + o.order; }).join(', ')) + '</span>' : ''; })() +
