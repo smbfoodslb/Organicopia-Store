@@ -109,8 +109,10 @@ function cidOf(s) {
 // no coordinates and no plus code. With a Google Places key in the Vercel setting GOOGLE_PLACES_KEY (never in this
 // repository), the place is looked up by its name inside Lebanon; the result whose Google Maps link carries the same
 // place id (cid) is taken, else the only result. Without the key nothing changes.
+let DIAG = null;
 async function placesLookup(address) {
   const key = process.env.GOOGLE_PLACES_KEY;
+  DIAG = { key: !!key };
   if (!key) return null;
   let s = address;
   try { s = decodeURIComponent(address.replace(/\+/g, ' ')); } catch (e) { /* keep */ }
@@ -126,8 +128,10 @@ async function placesLookup(address) {
     headers: { 'content-type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'places.location,places.googleMapsUri' },
     body: JSON.stringify({ textQuery: name, pageSize: 5, locationRestriction: { rectangle: { low: { latitude: 33.0, longitude: 35.0 }, high: { latitude: 34.75, longitude: 36.7 } } } }),
   });
+  const body = await r.json().catch(() => ({}));
+  const places = (body || {}).places || [];
+  DIAG = { key: true, name: name, cid: cid, status: r.status, error: body && body.error ? (body.error.status + ': ' + String(body.error.message || '').slice(0, 160)) : '', n: places.length, uris: places.map((p) => p.googleMapsUri) };
   if (!r.ok) return null;
-  const places = ((await r.json()) || {}).places || [];
   let hit = cid ? places.find((p) => String(p.googleMapsUri || '').indexOf('cid=' + cid) >= 0) : null;
   if (!hit && places.length === 1) hit = places[0];
   if (!hit || !hit.location) return null;
@@ -203,7 +207,7 @@ module.exports = async (req, res) => {
 
     const got = await resolve(link);
     const found = got.found;
-    if (dry) { res.status(200).json({ ok: !!found, lat: found && found.lat, lng: found && found.lng, from: got.from, address: got.address }); return; }
+    if (dry) { res.status(200).json({ ok: !!found, lat: found && found.lat, lng: found && found.lng, from: got.from, address: got.address, places: DIAG }); return; }
     if (found) {
       await sleep(5000);   // Odoo calls from inside the save that wrote the link: let that save finish first
       await fetch(cb.toString(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: id, link: link, lat: found.lat, lng: found.lng }) });
