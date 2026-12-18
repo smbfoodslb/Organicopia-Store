@@ -120,6 +120,8 @@ async function placesLookup(address) {
   let m = s.match(/\/maps\/place\/([^/@?]+)/);
   if (m) name = m[1];
   if (!name) { m = s.match(/[?&]q=([^&]+)/); if (m) name = m[1]; }
+  // a shared directions link names the place in daddr / destination (saddr is the sender's own position: never used)
+  if (!name) { m = s.match(/[?&](?:daddr|destination)=([^&]+)/); if (m) name = m[1]; }
   name = name.trim();
   DIAG = { key: true, name: name, seen: address.slice(0, 300) };
   if (!name || /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(name)) return null;
