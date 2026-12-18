@@ -121,6 +121,7 @@ async function placesLookup(address) {
   if (m) name = m[1];
   if (!name) { m = s.match(/[?&]q=([^&]+)/); if (m) name = m[1]; }
   name = name.trim();
+  DIAG = { key: true, name: name, seen: address.slice(0, 300) };
   if (!name || /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(name)) return null;
   const cid = cidOf(address);
   const r = await fetch('https://places.googleapis.com/v1/places:searchText', {
