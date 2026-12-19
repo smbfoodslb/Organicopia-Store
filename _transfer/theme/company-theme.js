@@ -33,7 +33,7 @@
       '.o_main_navbar .o_menu_sections .dropdown-toggle:hover,.o_main_navbar .o_menu_sections .o_nav_entry:hover,.o_main_navbar .o_menu_sections a:hover,.o_main_navbar .o_menu_sections button:hover{background:rgba(255,255,255,.16)!important}' +
       '.o_main_navbar .o_menu_systray>*>*,.o_main_navbar .o_menu_systray .dropdown-toggle,.o_main_navbar .o_menu_systray a,.o_main_navbar .o_menu_systray button,.o_main_navbar .o_menu_systray i,.o_main_navbar .o_menu_systray span{color:#fff!important;background:transparent!important}' +
       '.o_main_navbar .o_menu_systray .badge{color:#fff!important;background:#d0442c!important}' +
-      '.o_main_navbar .o_switch_company_menu .dropdown-toggle{font-weight:700!important}' +
+      '.o_main_navbar .o_switch_company_menu.dropdown-toggle,.o_main_navbar .o_switch_company_menu .dropdown-toggle{font-weight:700!important}' +
       '.smb-co{display:inline-flex;align-items:center;align-self:center;margin-left:14px;transform:none!important;pointer-events:none;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.75);white-space:nowrap}';
   }
   // 29 Nov 2026 (owner): a count of the companies ticked in the company switcher, as a round badge on the switcher, like
@@ -50,7 +50,7 @@
     if (!document.getElementById('smb-co-count-css')) { var s = document.createElement('style'); s.id = 'smb-co-count-css';
       s.textContent = '.o_main_navbar .o_menu_systray span.smb-co-count,.o_main_navbar span.smb-co-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;font-size:11px;font-weight:700;line-height:1;vertical-align:middle;background:rgba(255,255,255,.28)!important;color:#fff!important}' +
         '.o_main_navbar .o_menu_systray span.smb-co-count.many,.o_main_navbar span.smb-co-count.many{background:#d0442c!important;color:#fff!important}'; document.head.appendChild(s); }
-    var n = companyCount(), tg = document.querySelector('.o_main_navbar .o_switch_company_menu .dropdown-toggle'); if (!tg || !n) return;
+    var n = companyCount(), tg = document.querySelector('.o_main_navbar .o_switch_company_menu.dropdown-toggle, .o_main_navbar .o_switch_company_menu .dropdown-toggle'); if (!tg || !n) return;
     var b = tg.querySelector('.smb-co-count');
     if (!b) { b = document.createElement('span'); b.className = 'smb-co-count'; tg.appendChild(b); }
     var t = String(n), c = 'smb-co-count' + (n > 1 ? ' many' : ''); if (b.textContent !== t) b.textContent = t; if (b.className !== c) b.className = c;
