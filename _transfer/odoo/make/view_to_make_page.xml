@@ -203,7 +203,7 @@
         <div id="dmo">
           <label>Quantity to make<input type="number" id="dq" min="0" step="any"/></label>
           <label>Company<select id="dc"><option value="3">SMBF</option><option value="1">smbfoods</option></select></label>
-          <label t-if="not owner">Melissa's PIN<input type="password" id="dp" inputmode="numeric" autocomplete="off"/></label>
+          <label t-if="not owner">Melissa's PIN<input type="text" id="dp" inputmode="numeric" pattern="[0-9]*" autocomplete="off" style="-webkit-text-security:disc"/></label>
         </div>
         <div id="dca" hidden="hidden"><label>Company<select id="dc2"><option value="3">SMBF</option><option value="1">smbfoods</option></select></label></div>
         <div class="dm" id="dm"/>

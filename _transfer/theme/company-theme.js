@@ -46,15 +46,18 @@
     if (u) { ncos = decodeURIComponent(u).split(/[-,]/).filter(function (x) { return /^\d+$/.test(x); }).length || null; }
     return ncos;
   }
-  // 19 Dec 2026 (owner): PIN boxes (x_pin, x_manager_pin) open the number pad on the tablet and are no longer password
-  // fields, so Chrome stops offering to save them; the digits stay hidden as dots.
+  // 19 Dec 2026 (owner): PIN boxes (x_pin, x_manager_pin) open the number pad on the tablet and are plain text fields
+  // masked by CSS (the views no longer say password="True"), so Chrome never offers to save them; digits show as dots.
   function pinPads() {
+    if (!document.getElementById('smb-pin-css')) { var ps = document.createElement('style'); ps.id = 'smb-pin-css';
+      ps.textContent = '.o_field_widget[name="x_pin"] input,.o_field_widget[name="x_manager_pin"] input,.o_field_widget[name="x_pin"] span,.o_field_widget[name="x_manager_pin"] span{-webkit-text-security:disc}'; document.head.appendChild(ps); }
     var q = document.querySelectorAll('.o_field_widget[name="x_pin"] input, .o_field_widget[name="x_manager_pin"] input');
     for (var i = 0; i < q.length; i++) { var e = q[i]; if (e.type === 'text' && e.getAttribute('inputmode') === 'numeric') continue;
       e.setAttribute('type', 'text'); e.setAttribute('inputmode', 'numeric'); e.setAttribute('pattern', '[0-9]*'); e.setAttribute('autocomplete', 'off'); e.style.webkitTextSecurity = 'disc'; }
   }
   document.addEventListener('focusin', function () { try { pinPads(); } catch (e) {} }, true);
   setInterval(function () { try { pinPads(); } catch (e) {} }, 400);
+  try { pinPads(); } catch (e) {}
   function countBadge() {
     if (!document.getElementById('smb-co-count-css')) { var s = document.createElement('style'); s.id = 'smb-co-count-css';
       s.textContent = '.o_main_navbar .o_menu_systray span.smb-co-count,.o_main_navbar span.smb-co-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;font-size:11px;font-weight:700;line-height:1;vertical-align:middle;background:rgba(255,255,255,.28)!important;color:#fff!important}' +
