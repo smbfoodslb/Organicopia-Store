@@ -116,6 +116,50 @@ const hasDetails = p => !!((p.desc && p.desc.replace(/<[^>]+>/g, "").trim()) || 
 const NOTIFY = new Set(CATALOG.notify || []);
 const notifyHtml = (p, label) => NOTIFY.has(p.num) ? `<span class="notify-done">\u2713 We'll message you on WhatsApp when it's back</span>` : `<span>${label}</span> <button type="button" class="notify" data-notify="${p.num}">Notify me when it's back</button>`;
 const unavailText = p => p.status === "oos" ? notifyHtml(p, "Currently sold out.") : p.status === "soon" ? notifyHtml(p, "Coming soon.") : p.status === "hold" ? notifyHtml(p, "Currently unavailable.") : "Pricing to follow.";  // 14 Nov 2026: the notify button also on "Coming soon" and "Not available" items
+// ---- 20 Dec 2026 (owner): one card per product with a flavour / size choice.
+// Variants of one product (same template, e.g. Sable in four flavours, cookies in two flavours and two sizes), or two
+// products of one shelf with the same name that differ only by size (Ghee 250 g / 500 g), share ONE card. The card shows
+// the chosen variant (photo, item number, price, basket controls are that variant's own) and a row of buttons per
+// attribute. A variant that is really out of stock keeps its button, greyed. First shown: the variant already in the
+// basket, else the owner's pick (FIRST_PICK), else the first one available.
+const GROUPS = [], groupOf = {}, SEL = {};
+const FIRST_PICK = [[/sable/i, /^double chocolate/i], [/cookie/i, /^double chocolate/i], [/petit four/i, /^vanilla chocolate/i]];
+(function () {
+  const byT = {}, byN = {};
+  PRODUCTS.forEach(p => { const k = (p.sectionKey || "") + "|" + p.cat + "|" + p.tid; (byT[k] = byT[k] || []).push(p) });
+  Object.values(byT).forEach(l => { if (l.length === 1) { const p = l[0], k = (p.sectionKey || "") + "|" + p.cat + "|" + (p.brand || "") + "|" + p.name; (byN[k] = byN[k] || []).push(p) } });
+  const mk = (l, optsOf) => { if (l.length < 2) return; const o = l.map(optsOf); if (o.some(x => !x.length || x.some(y => !y[1])) || new Set(o.map(x => JSON.stringify(x))).size !== l.length) return;
+    l.forEach((p, i) => { p.opts = o[i]; groupOf[p.num] = GROUPS.length }); GROUPS.push(l) };
+  Object.values(byT).forEach(l => mk(l, p => p.attrs || []));
+  Object.values(byN).forEach(l => mk(l, p => [["Size", (p.tags || [])[0] || ""]]));
+})();
+const avail = p => p.status === "oos" || p.status === "hold" ? 2 : p.status === "soon" ? 1 : 0;
+function pickOf(g) {
+  const l = GROUPS[g]; if (SEL[g] && byNum[SEL[g]]) return byNum[SEL[g]];
+  const inCart = l.find(p => cart[p.num]); if (inCart) return inCart;
+  const rule = FIRST_PICK.find(r => r[0].test(l[0].name));
+  const want = rule ? l.filter(p => p.opts.some(o => rule[1].test(o[1]))) : [];
+  return [...(want.length ? want : l)].sort((a, b) => avail(a) - avail(b))[0];
+}
+function optsHtml(p) {
+  const g = groupOf[p.num]; if (g === undefined) return "";
+  const l = GROUPS[g];
+  return `<div class="optbox">` + p.opts.map((o, i) => {
+    const vals = []; l.forEach(x => { if (!vals.includes(x.opts[i][1])) vals.push(x.opts[i][1]) });
+    if (vals.length < 2) return "";
+    return `<div class="optrow"><span class="optlbl">${esc(o[0])}</span><div class="opts">` + vals.map(v => {
+      const t = l.find(x => x.opts[i][1] === v && x.opts.every((y, j) => j === i || y[1] === p.opts[j][1])) || l.find(x => x.opts[i][1] === v);
+      const n = l.filter(x => x.opts[i][1] === v).reduce((a, x) => a + (cart[x.num] || 0), 0);
+      return `<button type="button" class="opt${v === o[1] ? " on" : ""}${avail(t) === 2 ? " off" : ""}" data-pick="${t.num}" aria-pressed="${v === o[1]}">${esc(v)}${n ? `<i>${n}</i>` : ""}</button>`;
+    }).join("") + `</div></div>`;
+  }).join("") + `</div>`;
+}
+// the cards of one shelf: grouped variants collapse to the chosen one (or, while searching, to the first that matches)
+function collapse(items) {
+  const seen = new Set(), out = [];
+  items.forEach(p => { const g = groupOf[p.num]; if (g === undefined) { out.push(p); return } if (seen.has(g)) return; seen.add(g); const s = pickOf(g); out.push(items.includes(s) ? s : p) });
+  return out;
+}
 function cardHtml(p) {
   const q = cart[p.num] || 0;
   const badge = p.status === "oos" ? `<span class="badge oos">Sold out</span>` : p.status === "soon" ? `<span class="badge soon">Coming soon</span>` : p.status === "hold" ? `<span class="badge soon">Unavailable</span>` : p.is_new ? `<span class="badge new">New</span>` : p.back_in_stock ? `<span class="badge back">Back in stock</span>` : has(p, "Holiday item") ? `<span class="badge new">Holiday</span>` : "";
@@ -123,9 +167,9 @@ function cardHtml(p) {
   const bottom = purchasable(p)
     ? tierHtml(p, q) + (q ? `<div class="qtyrow"><span class="qty"><button type="button" data-dec="${p.num}" aria-label="Remove one">−</button><span>${q}</span><button type="button" data-inc="${p.num}" aria-label="Add one">+</button></span><span class="amt">${saveHtml(p, q)}${saleOn() ? `<s class="was">${money(p.tiers[0].price * q)}</s>` : ""}<span>${money(unitPrice(p, q) * q)}</span></span></div>` : "")
     : `<div class="unavail">${unavailText(p)}</div>`;
-  return `<article class="card ${p.status === "oos" ? "is-oos" : ""}" data-num="${p.num}">
+  return `<article class="card ${p.status === "oos" ? "is-oos" : ""}"${groupOf[p.num] === undefined ? "" : ` data-gid="${groupOf[p.num]}"`} data-num="${p.num}">
     <div class="photo" data-view="${p.num}">${badge}${made}<img src="${imgSrc(p)}"${imgSet(p)} alt="${esc(p.name)}" loading="lazy" width="400" height="400" onerror="this.onerror=null;this.src='/org/placeholder.svg'"></div>
-    <div class="body">${hasDetails(p) ? `<h4><button type="button" class="namebtn" data-view="${p.num}">${esc(p.name)}</button></h4>` : `<h4>${esc(p.name)}</h4>`}<p class="sub">${esc(subText(p))}</p><div class="tags">${tagsHtml(p)}</div>${bottom}</div>
+    <div class="body">${hasDetails(p) ? `<h4><button type="button" class="namebtn" data-view="${p.num}">${esc(p.name)}</button></h4>` : `<h4>${esc(p.name)}</h4>`}<p class="sub">${esc(subText(p))}</p><div class="tags">${tagsHtml(p)}</div>${optsHtml(p)}${bottom}</div>
   </article>`;
 }
 const availRank = p => (p.status === "oos" || p.status === "hold") ? 2 : p.status === "soon" ? 1 : 0;
@@ -135,15 +179,15 @@ function renderCatalog() {
   const match = p => (!q || (p.name + " " + (p.sub || "") + " " + (p.tags || []).join(" ") + " " + (p.certs || []).join(" ") + " " + (p.desc || "").replace(/<[^>]+>/g, " ") + " " + p.cat).toLowerCase().includes(q));
   let html = "", any = false;
   CATALOG.categories.forEach(c => {
-    const items = c.items.map(i => byNum[i.num]).filter(match).sort((a, b) => availRank(a) - availRank(b));
+    const items = collapse(c.items.map(i => byNum[i.num]).filter(match)).sort((a, b) => availRank(a) - availRank(b));
     if (!items.length) return; any = true;
     html += `<div class="group" data-cat="${esc(c.title)}" id="${groupId(c.title)}"><div class="group-head"><h3>${esc(c.title)}</h3><span>${esc(c.desc)}</span></div><div class="grid">${items.map(cardHtml).join("")}</div></div>`;
   });
   $("catalog").innerHTML = any ? html : `<div class="empty">Nothing matches “${esc(query)}”. Try another word, or clear the search.</div>`;
 }
 function updateCard(num) {
-  const el = document.querySelector(`.card[data-num="${num}"]`);
-  if (el) el.outerHTML = cardHtml(byNum[num]);
+  const el = document.querySelector(`.card[data-num="${num}"]`) || (groupOf[num] === undefined ? null : document.querySelector(`.card[data-gid="${groupOf[num]}"]`));
+  if (el) el.outerHTML = cardHtml(byNum[+el.dataset.num] || byNum[num]);
   if (!$("productModal").hidden && modalNum === num) renderModalTiers();
 }
 function setQty(num, q) {
@@ -209,8 +253,9 @@ function closeCart() { $("cartOverlay").hidden = true }
 
 document.querySelectorAll(".chips").forEach(el => el.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { e.preventDefault(); el.scrollLeft += e.deltaY } }, { passive: false }));
 document.body.addEventListener("click", e => {
-  const t = e.target.closest("[data-cat],[data-set],[data-inc],[data-dec],[data-remove],[data-view],[data-copy],[data-notify]");
+  const t = e.target.closest("[data-pick],[data-cat],[data-set],[data-inc],[data-dec],[data-remove],[data-view],[data-copy],[data-notify]");
   if (!t) return;
+  if (t.dataset.pick) { const n = +t.dataset.pick; SEL[groupOf[n]] = n; const el = t.closest(".card"); if (el) el.outerHTML = cardHtml(byNum[n]); return }
   if (t.dataset.notify) { openNotify(+t.dataset.notify); return }
   if (t.dataset.cat) { category = t.dataset.cat; renderChips(); scrollToGroup(category); return }
   if (t.dataset.set) { const n = +t.dataset.set, q = +t.dataset.qty; setQty(n, q); toast(`${byNum[n].name}: ${q} in basket at ${money(unitPrice(byNum[n], q))} each`); return }

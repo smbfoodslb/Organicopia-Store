@@ -106,6 +106,50 @@ function controlHtml(p) {
   if (!q) return `<button type="button" class="addbtn" data-add="${p.num}" aria-label="Add ${esc(p.name)} to order">+</button>`;
   return `<span class="qty"><button type="button" data-dec="${p.num}" aria-label="Remove one">&minus;</button><span class="num">${displayQty(p, q)}</span><button type="button" data-inc="${p.num}" aria-label="Add one">+</button></span>`;
 }
+// ---- 20 Dec 2026 (owner): one card per product with a flavour / size choice.
+// Variants of one product (same template, e.g. Sable in four flavours, cookies in two flavours and two sizes), or two
+// products of one shelf with the same name that differ only by size (Ghee 250 g / 500 g), share ONE card. The card shows
+// the chosen variant (photo, item number, price, basket controls are that variant's own) and a row of buttons per
+// attribute. A variant that is really out of stock keeps its button, greyed. First shown: the variant already in the
+// basket, else the owner's pick (FIRST_PICK), else the first one available.
+const GROUPS = [], groupOf = {}, SEL = {};
+const FIRST_PICK = [[/sable/i, /^double chocolate/i], [/cookie/i, /^double chocolate/i], [/petit four/i, /^vanilla chocolate/i]];
+(function () {
+  const byT = {}, byN = {};
+  PRODUCTS.forEach(p => { const k = (p.sectionKey || "") + "|" + p.cat + "|" + p.tid; (byT[k] = byT[k] || []).push(p) });
+  Object.values(byT).forEach(l => { if (l.length === 1) { const p = l[0], k = (p.sectionKey || "") + "|" + p.cat + "|" + (p.brand || "") + "|" + p.name; (byN[k] = byN[k] || []).push(p) } });
+  const mk = (l, optsOf) => { if (l.length < 2) return; const o = l.map(optsOf); if (o.some(x => !x.length || x.some(y => !y[1])) || new Set(o.map(x => JSON.stringify(x))).size !== l.length) return;
+    l.forEach((p, i) => { p.opts = o[i]; groupOf[p.num] = GROUPS.length }); GROUPS.push(l) };
+  Object.values(byT).forEach(l => mk(l, p => p.attrs || []));
+  Object.values(byN).forEach(l => mk(l, p => [["Size", (p.tags || [])[0] || ""]]));
+})();
+const avail = p => p.status === "oos" || p.status === "hold" ? 2 : p.status === "soon" ? 1 : 0;
+function pickOf(g) {
+  const l = GROUPS[g]; if (SEL[g] && byNum[SEL[g]]) return byNum[SEL[g]];
+  const inCart = l.find(p => cart[p.num]); if (inCart) return inCart;
+  const rule = FIRST_PICK.find(r => r[0].test(l[0].name));
+  const want = rule ? l.filter(p => p.opts.some(o => rule[1].test(o[1]))) : [];
+  return [...(want.length ? want : l)].sort((a, b) => avail(a) - avail(b))[0];
+}
+function optsHtml(p) {
+  const g = groupOf[p.num]; if (g === undefined) return "";
+  const l = GROUPS[g];
+  return `<div class="optbox">` + p.opts.map((o, i) => {
+    const vals = []; l.forEach(x => { if (!vals.includes(x.opts[i][1])) vals.push(x.opts[i][1]) });
+    if (vals.length < 2) return "";
+    return `<div class="optrow"><span class="optlbl">${esc(o[0])}</span><div class="opts">` + vals.map(v => {
+      const t = l.find(x => x.opts[i][1] === v && x.opts.every((y, j) => j === i || y[1] === p.opts[j][1])) || l.find(x => x.opts[i][1] === v);
+      const n = l.filter(x => x.opts[i][1] === v).reduce((a, x) => a + (cart[x.num] || 0), 0);
+      return `<button type="button" class="opt${v === o[1] ? " on" : ""}${avail(t) === 2 ? " off" : ""}" data-pick="${t.num}" aria-pressed="${v === o[1]}">${esc(v)}${n ? `<i>${n}</i>` : ""}</button>`;
+    }).join("") + `</div></div>`;
+  }).join("") + `</div>`;
+}
+// the cards of one shelf: grouped variants collapse to the chosen one (or, while searching, to the first that matches)
+function collapse(items) {
+  const seen = new Set(), out = [];
+  items.forEach(p => { const g = groupOf[p.num]; if (g === undefined) { out.push(p); return } if (seen.has(g)) return; seen.add(g); const s = pickOf(g); out.push(items.includes(s) ? s : p) });
+  return out;
+}
 function cardHtml(p) {
   const q = cart[p.num] || 0;
   const tr = [];
@@ -118,9 +162,9 @@ function cardHtml(p) {
   const bottom = LOCKED() ? lockHtml() : purchasable(p)
     ? `<div class="pricebox">${priceHtml(p)}${controlHtml(p)}</div>` + (q ? `<div class="qtyrow"><span class="hint">${qtyLabel(p, q)}</span><span class="amt num">${money(lineAmt(p, q))}</span></div>` : "")
     : `<div class="pricebox">${priceHtml(p)}</div><div class="unavail">${unavailText(p)}</div>`;
-  return `<article class="card${hl}${(p.status === "oos" || p.status === "hold") ? " is-oos" : ""}" data-num="${p.num}">
+  return `<article class="card${hl}${(p.status === "oos" || p.status === "hold") ? " is-oos" : ""}"${groupOf[p.num] === undefined ? "" : ` data-gid="${groupOf[p.num]}"`} data-num="${p.num}">
     <div class="photo" data-view="${p.num}"><span class="ref">${esc(p.ref || "")}</span><div class="badges-tr">${tr.join("")}</div><img src="${imgSrc(p)}"${imgSet(p)} alt="${esc(p.name)}" loading="lazy" width="400" height="400" onerror="this.onerror=null;this.src='/smb/placeholder.svg'"></div>
-    <div class="body">${p.brand ? `<div class="brandline">${esc(p.brand)}</div>` : ""}${hasDetails(p) ? `<h4><button type="button" class="namebtn" data-view="${p.num}">${esc(p.name)}</button></h4>` : `<h4>${esc(p.name)}</h4>`}<p class="sub">${esc(subText(p))}</p><div class="tags">${tagsHtml(p)}</div>${bottom}</div>
+    <div class="body">${p.brand ? `<div class="brandline">${esc(p.brand)}</div>` : ""}${hasDetails(p) ? `<h4><button type="button" class="namebtn" data-view="${p.num}">${esc(p.name)}</button></h4>` : `<h4>${esc(p.name)}</h4>`}<p class="sub">${esc(subText(p))}</p><div class="tags">${tagsHtml(p)}</div>${optsHtml(p)}${bottom}</div>
   </article>`;
 }
 const availRank = p => (p.status === "oos" || p.status === "hold") ? 2 : p.status === "soon" ? 1 : 0;
@@ -131,7 +175,7 @@ function renderCatalog() {
   const match = p => (!q || `${p.brand || ""} ${p.name} ${p.sub || ""} ${(p.tags || []).join(" ")} ${p.ref || ""} ${p.cat}`.toLowerCase().includes(q));
   let html = "", any = false;
   CATALOG.sections.forEach(s => { if (all) { const n = s.categories.reduce((a, c) => a + c.items.length, 0); html += `<div class="section-band" id="sec-${esc(s.key)}" data-sec="${esc(s.key)}"><div><div class="kick">${s === CATALOG.sections[0] ? "Section 1" : "Section " + (CATALOG.sections.indexOf(s) + 1)}</div><h3>${esc(s.label)}</h3></div><span class="n">${n} products</span></div>` } s.categories.forEach(c => {
-    const items = c.items.map(p => byNum[p.num]).filter(match).sort((a, b) => availRank(a) - availRank(b));
+    const items = collapse(c.items.map(p => byNum[p.num]).filter(match)).sort((a, b) => availRank(a) - availRank(b));
     if (!items.length) return; any = true;
     html += `<div class="group" data-cat="${esc(c.title)}" data-sec="${esc(s.key)}" id="${groupId(s.key, c.title)}"><div class="group-head"><h3>${esc(c.title)}</h3><span>${q ? esc(s.label) + " &middot; " : ""}${esc(c.desc || "")}</span></div><div class="grid">${items.map(cardHtml).join("")}</div></div>`;
   }) });
@@ -160,7 +204,7 @@ window.addEventListener("scroll", () => { if (spyLock) return; spyLock = request
   marks.forEach(x => { if (x.getBoundingClientRect().top <= line) m = x });
   const g = m.classList.contains("group") ? m.dataset : { sec: m.dataset.sec, cat: (CATALOG.sections.find(s => s.key === m.dataset.sec)?.categories[0]?.title) || "" };
   if (g.sec !== section || g.cat !== category) { section = g.sec; category = g.cat; renderTabs(); revealChip() } }) }, { passive: true });
-function updateCard(num) { const el = document.querySelector(`.card[data-num="${num}"]`); if (el) el.outerHTML = cardHtml(byNum[num]); if (!$("productModal").hidden && modalNum === num) renderModalPrice() }
+function updateCard(num) { const el = document.querySelector(`.card[data-num="${num}"]`) || (groupOf[num] === undefined ? null : document.querySelector(`.card[data-gid="${groupOf[num]}"]`)); if (el) el.outerHTML = cardHtml(byNum[+el.dataset.num] || byNum[num]); if (!$("productModal").hidden && modalNum === num) renderModalPrice() }
 function setQty(num, q) { const prev = cart[num] || 0; const k = packOf(byNum[num]); q = Math.round(q / k) * k; if (q > 0 && q < k) q = k; if (q <= 0) delete cart[num]; else cart[num] = q; renderCart(); updateCard(num); syncQty(num, q, prev) }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2000) }
 
@@ -215,7 +259,8 @@ function closeCart() { $("cartOverlay").hidden = true }
 // Vertical wheel over the category chips scrolls them sideways (mouse users had no way to reach the hidden chips).
 document.querySelectorAll(".chips").forEach(el => el.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { e.preventDefault(); el.scrollLeft += e.deltaY } }, { passive: false }));
 document.body.addEventListener("click", e => {
-  const t = e.target.closest("[data-section],[data-cat],[data-add],[data-inc],[data-dec],[data-remove],[data-view],[data-copy],[data-newcust],[data-notify]");
+  const t = e.target.closest("[data-pick],[data-section],[data-cat],[data-add],[data-inc],[data-dec],[data-remove],[data-view],[data-copy],[data-newcust],[data-notify]");
+  if (t && t.dataset.pick) { const n = +t.dataset.pick; SEL[groupOf[n]] = n; const el = t.closest(".card"); if (el) el.outerHTML = cardHtml(byNum[n]); return }
   if (t && t.dataset.notify) { requestNotify(+t.dataset.notify); return }
   if (!t) return;
   if (t.dataset.section) { section = t.dataset.section; category = ""; query = ""; $("search").value = ""; renderCatalog(); revealChip(); spyMute = Date.now() + 1600; scrollToSection(section); return }

@@ -380,3 +380,16 @@ footer a{color:var(--band-fg)}
 .modalbox .thumbs button.nf img{width:34px;height:46px}
 .modalbox .thumbs button.nf span{max-width:64px}
 .modalbox .photo.is-nut #modalImg{cursor:zoom-in;max-height:min(400px,60vh)}
+
+/* 20 Dec 2026 (owner): one card per product with a flavour / size choice - the option buttons on the card. A greyed,
+   struck-through button is a variant that is out of stock; the small number is how many of it are in the basket. */
+.optbox{display:flex;flex-direction:column;gap:6px;margin:2px 0 10px}
+.optrow{display:flex;flex-direction:column;gap:4px}
+.optlbl{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.opts{display:flex;flex-wrap:wrap;gap:5px}
+.opt{border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;transition:background .15s,border-color .15s}
+.opt:hover{border-color:var(--accent)}
+.opt.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.opt.off{opacity:.5;text-decoration:line-through}
+.opt i{font-style:normal;font-weight:700;margin-left:6px;font-size:11px}
+@media (max-width:560px){.opt{padding:4px 8px;font-size:11px}}
