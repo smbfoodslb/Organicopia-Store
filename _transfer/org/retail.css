@@ -395,3 +395,11 @@ footer .contactline .ig{display:inline-flex;align-items:center;gap:6px;vertical-
 .modalbox .thumbs button.nf img{width:34px;height:46px}
 .modalbox .thumbs button.nf span{max-width:64px}
 .modalbox .photo.is-nut #modalImg{cursor:zoom-in;max-height:min(400px,60vh)}
+
+/* 20 Dec 2026 (owner): (1) on desktop the category chips wrap onto a second row instead of scrolling sideways with a
+   scrollbar; (2) the price boxes read as buttons: a third line says "Add", "Save 5%" or "In basket". */
+@media (min-width:961px){.chips{flex-wrap:wrap;overflow-x:visible;padding-bottom:0}}
+.tier em{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:var(--accent);margin-top:1px}
+.tier.active em{color:inherit;opacity:.9}
+.tier{cursor:pointer;padding-bottom:7px}
+@media (max-width:560px){.tier em{font-size:9.5px}}

@@ -32,10 +32,12 @@ const subText = p => p.sub || "";
 // Made in Lebanon: the Organicopia products we make ourselves (ghee, clay toothpaste and the bakery shelf).
 const isMade = p => has(p, "Made in Lebanon");
 const hasDetails = p => !!(p.desc && p.desc.replace(/<[^>]+>/g, "").trim());
-const tagsHtml = p => (p.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")
+// 20 Dec 2026 (owner): "Made With Imported Ingredients" is on nearly every bakery card and pushed the tags onto two
+// lines; it now shows in the product popup only (tagsHtml(p, true)).
+const tagsHtml = (p, full) => (p.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")
   + (isLab(p) ? `<span class="tag lab">${LAB_ICON}Lab tested</span>` : "")
   + (isMade(p) ? `<span class="tag made">Made in Lebanon</span>` : "")
-  + (has(p, "Imported ingredients") ? `<span class="tag">Made With Imported Ingredients</span>` : "");
+  + (full && has(p, "Imported ingredients") ? `<span class="tag">Made With Imported Ingredients</span>` : "");
 
 let cart = {}; Object.entries(CATALOG.cart || {}).forEach(([k, v]) => { if (v.q > 0) cart[k] = v.q });
 const saveCart = () => {};
@@ -199,7 +201,7 @@ function openProduct(num) { const p = byNum[num]; modalNum = num;
   $("modalImg").src = imgSrc(p); $("modalImg").alt = p.name; renderGallery(p);
   $("modalCat").textContent = `${p.ref || ""} · ${p.brand || ""} · ${p.cat}`.replace(/^ · /, "");
   $("modalName").textContent = p.name; $("modalSub").textContent = subText(p);
-  $("modalTags").innerHTML = tagsHtml(p);
+  $("modalTags").innerHTML = tagsHtml(p, true);
   $("modalBadges").innerHTML = "";
   $("modalDesc").innerHTML = p.desc || ""; $("modalDesc").hidden = !hasDetails(p);
   $("modalIng").hidden = true;

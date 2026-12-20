@@ -102,13 +102,16 @@ window.addEventListener("scroll", () => { if (spyTick) return; spyTick = request
 function renderChips() {
   $("chips").innerHTML = cats.map(c => `<button type="button" class="chip ${c === category ? "active" : ""}" data-cat="${esc(c)}" role="tab" aria-selected="${c === category}">${esc(c)}</button>`).join("");
 }
+// 20 Dec 2026 (owner): each price box carries a third line so it reads as a button: "Add", "Save 5%" (against the
+// single price) or "In basket" on the chosen one.
 function tierHtml(p, q) {
   const a = activeTier(p, q);
-  return `<div class="tiers" style="grid-template-columns:repeat(${p.tiers.length},1fr)">${p.tiers.map((t, i) => `<button type="button" class="tier ${i === a ? "active" : ""}" data-set="${p.num}" data-qty="${t.qty}" aria-label="${t.qty} for ${money(saleOn() ? salePrice(t.price) : t.price)} each"><small>×${t.qty}</small>${saleOn() ? `<s>${money(t.price)}</s><b>${money(salePrice(t.price))}</b>` : `<b>${money(t.price)}</b>`}</button>`).join("")}</div>`;
+  return `<div class="tiers" style="grid-template-columns:repeat(${p.tiers.length},1fr)">${p.tiers.map((t, i) => `<button type="button" class="tier ${i === a ? "active" : ""}" data-set="${p.num}" data-qty="${t.qty}" aria-label="${t.qty} for ${money(saleOn() ? salePrice(t.price) : t.price)} each"><small>×${t.qty}</small>${saleOn() ? `<s>${money(t.price)}</s><b>${money(salePrice(t.price))}</b>` : `<b>${money(t.price)}</b>`}<em>${i === a ? "In basket" : (i && p.tiers[0].price > t.price) ? "Save " + Math.round((1 - t.price / p.tiers[0].price) * 100) + "%" : "Add"}</em></button>`).join("")}</div>`;
 }
 const LAB_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`;
 const subText = p => p.sub || "";
-const tagsHtml = p => (p.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("") + (isLab(p) ? `<span class="tag lab">${LAB_ICON}Lab tested</span>` : "") + (has(p, "Imported ingredients") ? `<span class="tag">Made With Imported Ingredients</span>` : "");
+// 20 Dec 2026 (owner): "Made With Imported Ingredients" shows in the product popup only (tagsHtml(p, true)).
+const tagsHtml = (p, full) => (p.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("") + (isLab(p) ? `<span class="tag lab">${LAB_ICON}Lab tested</span>` : "") + (full && has(p, "Imported ingredients") ? `<span class="tag">Made With Imported Ingredients</span>` : "");
 const hasDetails = p => !!((p.desc && p.desc.replace(/<[^>]+>/g, "").trim()) || (p.certs && p.certs.length));
 const NOTIFY = new Set(CATALOG.notify || []);
 const notifyHtml = (p, label) => NOTIFY.has(p.num) ? `<span class="notify-done">\u2713 We'll message you on WhatsApp when it's back</span>` : `<span>${label}</span> <button type="button" class="notify" data-notify="${p.num}">Notify me when it's back</button>`;
@@ -193,7 +196,7 @@ function renderModalTiers() { const p = byNum[modalNum]; const q = cart[modalNum
 function openProduct(num) { const p = byNum[num]; modalNum = num;
   $("modalImg").src = imgSrc(p); $("modalImg").alt = p.name; renderGallery(p); $("modalCat").textContent = p.cat + (isMade(p) ? " · Made with Intention" : " · Sourced with Intention");
   $("modalName").textContent = p.name; $("modalSub").textContent = subText(p);
-  $("modalTags").innerHTML = tagsHtml(p);
+  $("modalTags").innerHTML = tagsHtml(p, true);
   $("modalBadges").innerHTML = (p.certs || []).map(b => `<span>${esc(b)}</span>`).join("");
   $("modalDesc").innerHTML = p.desc || ""; $("modalDesc").hidden = !p.desc;
   $("modalIng").hidden = true;
