@@ -267,6 +267,9 @@ document.querySelectorAll(".chips").forEach(el => el.addEventListener("wheel", e
 document.body.addEventListener("click", e => {
   const t = e.target.closest("[data-pick],[data-cat],[data-set],[data-inc],[data-dec],[data-remove],[data-view],[data-copy],[data-notify]");
   if (!t) return;
+  // 20 Dec 2026 (owner): a click on plain card text reached the shelf itself (it carries data-cat like the category
+  // chips) and scrolled back to the top of the shelf. The shelf is ignored.
+  if (t.classList.contains("group")) return;
   if (t.dataset.pick) { const n = +t.dataset.pick; SEL[groupOf[n]] = n; const el = t.closest(".card"); if (el) el.outerHTML = cardHtml(byNum[n]); return }
   if (t.dataset.notify) { openNotify(+t.dataset.notify); return }
   if (t.dataset.cat) { category = t.dataset.cat; renderChips(); scrollToGroup(category); return }

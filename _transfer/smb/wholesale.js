@@ -272,6 +272,9 @@ function closeCart() { $("cartOverlay").hidden = true }
 document.querySelectorAll(".chips").forEach(el => el.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { e.preventDefault(); el.scrollLeft += e.deltaY } }, { passive: false }));
 document.body.addEventListener("click", e => {
   const t = e.target.closest("[data-pick],[data-section],[data-cat],[data-add],[data-inc],[data-dec],[data-remove],[data-view],[data-copy],[data-newcust],[data-notify]");
+  // 20 Dec 2026 (owner): a click on plain card text (name, description, tags, option labels) reached the shelf itself,
+  // which carries data-cat like the category chips, and scrolled back to the top of the shelf. The shelf is ignored.
+  if (t && t.classList.contains("group")) return;
   if (t && t.dataset.pick) { const n = +t.dataset.pick; SEL[groupOf[n]] = n; const el = t.closest(".card"); if (el) el.outerHTML = cardHtml(byNum[n]); return }
   if (t && t.dataset.notify) { requestNotify(+t.dataset.notify); return }
   if (!t) return;
