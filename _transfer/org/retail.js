@@ -130,13 +130,20 @@ const FIRST_PICK = [[/sable/i, /^double chocolate/i], [/cookie/i, /^double choco
   Object.values(byT).forEach(l => { if (l.length === 1) { const p = l[0], k = (p.sectionKey || "") + "|" + p.cat + "|" + (p.brand || "") + "|" + p.name; (byN[k] = byN[k] || []).push(p) } });
   const mk = (l, optsOf) => { if (l.length < 2) return; const o = l.map(optsOf); if (o.some(x => !x.length || x.some(y => !y[1])) || new Set(o.map(x => JSON.stringify(x))).size !== l.length) return;
     l.forEach((p, i) => { p.opts = o[i]; groupOf[p.num] = GROUPS.length }); GROUPS.push(l) };
-  Object.values(byT).forEach(l => mk(l, p => p.attrs || []));
+  // 20 Dec 2026 (evening, owner): the Organicopia fruit snacks keep one card per flavour - combined, their shelf
+  // ("Sweet Things" on the retail site, "Gummies, Chews & Treats" in the Organicopia line) looked empty.
+  const SPLIT = p => /^(sweet things|gummies, chews & treats)$/i.test(p.cat) && /^(organicopia)?$/i.test(p.brand || "");
+  Object.values(byT).forEach(l => { if (!l.some(SPLIT)) mk(l, p => p.attrs || []) });
   // 20 Dec 2026 (later, owner): separate products that are one item to the customer share a card too - the gingerbread
   // cookies (Boot, Boy, Girl, Tree: "Shape") and the gingerbread house kits (Medium, Large: "Size"). The value is the
   // part of the name after " - ", else the start of the subtitle ("Christmas Boot, about 9 x 7 cm" -> "Boot").
-  const MERGE = [[/^gingerbread cookie\b/i, "Shape"], [/^gingerbread house kit\b/i, "Size"]];
+  // 20 Dec 2026 (evening, owner): also the two Selina Naturally fine-ground Celtic salts (1 lb / half lb, value from the
+  // weight tag) and YumEarth licorice (refs 191 / 192, two flavours). A rule may carry its own value function. Only
+  // products of one brand are merged (Sante Naturelle's Celtic salt stays on its own card).
+  const saltSize = p => ({ "454 g": "1 lb (454 g)", "227 g": "\u00bd lb (227 g)" })[(p.tags || [])[0]] || (p.tags || [])[0] || "";
+  const MERGE = [[/^gingerbread cookie\b/i, "Shape"], [/^gingerbread house kit\b/i, "Size"], [/^celtic (sea )?salt\b.*fine ground/i, "Size", saltSize], [/^organic licorice\b/i, "Flavor"]];
   const mval = p => { const m = p.name.split(/\s+[-\u2013]\s+/); return (m.length > 1 ? m[m.length - 1] : (p.sub || "").split(",")[0]).replace(/^Christmas\s+/i, "").trim() };
-  MERGE.forEach(([re, label]) => { const sh = {}; PRODUCTS.forEach(p => { if (groupOf[p.num] === undefined && re.test(p.name)) { const k = (p.sectionKey || "") + "|" + p.cat; (sh[k] = sh[k] || []).push(p) } }); Object.values(sh).forEach(l => mk(l, p => [[label, mval(p)]])) });
+  MERGE.forEach(([re, label, fn]) => { const sh = {}; PRODUCTS.forEach(p => { if (groupOf[p.num] === undefined && re.test(p.name)) { const k = (p.sectionKey || "") + "|" + p.cat + "|" + (p.brand || ""); (sh[k] = sh[k] || []).push(p) } }); Object.values(sh).forEach(l => mk(l, p => [[label, (fn || mval)(p)]])) });
   Object.values(byN).forEach(l => mk(l.filter(p => groupOf[p.num] === undefined), p => [["Size", (p.tags || [])[0] || ""]]));
 })();
 const avail = p => p.status === "oos" || p.status === "hold" ? 2 : p.status === "soon" ? 1 : 0;
