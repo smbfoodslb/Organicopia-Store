@@ -121,7 +121,13 @@ const FIRST_PICK = [[/sable/i, /^double chocolate/i], [/cookie/i, /^double choco
   const mk = (l, optsOf) => { if (l.length < 2) return; const o = l.map(optsOf); if (o.some(x => !x.length || x.some(y => !y[1])) || new Set(o.map(x => JSON.stringify(x))).size !== l.length) return;
     l.forEach((p, i) => { p.opts = o[i]; groupOf[p.num] = GROUPS.length }); GROUPS.push(l) };
   Object.values(byT).forEach(l => mk(l, p => p.attrs || []));
-  Object.values(byN).forEach(l => mk(l, p => [["Size", (p.tags || [])[0] || ""]]));
+  // 20 Dec 2026 (later, owner): separate products that are one item to the customer share a card too - the gingerbread
+  // cookies (Boot, Boy, Girl, Tree: "Shape") and the gingerbread house kits (Medium, Large: "Size"). The value is the
+  // part of the name after " - ", else the start of the subtitle ("Christmas Boot, about 9 x 7 cm" -> "Boot").
+  const MERGE = [[/^gingerbread cookie\b/i, "Shape"], [/^gingerbread house kit\b/i, "Size"]];
+  const mval = p => { const m = p.name.split(/\s+[-\u2013]\s+/); return (m.length > 1 ? m[m.length - 1] : (p.sub || "").split(",")[0]).replace(/^Christmas\s+/i, "").trim() };
+  MERGE.forEach(([re, label]) => { const sh = {}; PRODUCTS.forEach(p => { if (groupOf[p.num] === undefined && re.test(p.name)) { const k = (p.sectionKey || "") + "|" + p.cat; (sh[k] = sh[k] || []).push(p) } }); Object.values(sh).forEach(l => mk(l, p => [[label, mval(p)]])) });
+  Object.values(byN).forEach(l => mk(l.filter(p => groupOf[p.num] === undefined), p => [["Size", (p.tags || [])[0] || ""]]));
 })();
 const avail = p => p.status === "oos" || p.status === "hold" ? 2 : p.status === "soon" ? 1 : 0;
 function pickOf(g) {
@@ -139,8 +145,7 @@ function optsHtml(p) {
     if (vals.length < 2) return "";
     return `<div class="optrow"><span class="optlbl">${esc(o[0])}</span><div class="opts">` + vals.map(v => {
       const t = l.find(x => x.opts[i][1] === v && x.opts.every((y, j) => j === i || y[1] === p.opts[j][1])) || l.find(x => x.opts[i][1] === v);
-      const n = l.filter(x => x.opts[i][1] === v).reduce((a, x) => a + (cart[x.num] || 0), 0);
-      return `<button type="button" class="opt${v === o[1] ? " on" : ""}${avail(t) === 2 ? " off" : ""}" data-pick="${t.num}" aria-pressed="${v === o[1]}">${esc(v)}${n ? `<i>${n}</i>` : ""}</button>`;
+      return `<button type="button" class="opt${v === o[1] ? " on" : ""}${avail(t) === 2 ? " off" : ""}" data-pick="${t.num}" aria-pressed="${v === o[1]}">${esc(v)}</button>`;
     }).join("") + `</div></div>`;
   }).join("") + `</div>`;
 }
