@@ -637,7 +637,13 @@
       S.map = new google.maps.Map(document.getElementById('map'), { center: SHOP, zoom: 12, mapTypeControl: false, streetViewControl: false });
       new google.maps.Marker({ map: S.map, position: SHOP, title: 'Shop', label: { text: 'S', color: '#fff', fontWeight: '700' }, icon: { path: google.maps.SymbolPath.BACKWARD_CLOSED_ARROW, scale: 7, fillColor: '#3fa06f', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, labelOrigin: new google.maps.Point(0, -3) } });
       S.map.addListener('click', function (e) { if (S.start.pick) { S.start.lat = e.latLng.lat(); S.start.lng = e.latLng.lng(); S.start.pick = false; S.route = null; S.saved = null; drawLine(null); startMarker(); render(); return; } if (S.end.pick) { S.end.lat = e.latLng.lat(); S.end.lng = e.latLng.lng(); S.end.pick = false; S.route = null; S.saved = null; drawLine(null); endMarker(); render(); return; } if (S.pinFor) { setPin(byId(S.pinFor), e.latLng.lat(), e.latLng.lng()); } });
-      return geocodeMissing().then(function () { drawLine(null); endMarker(); startMarker(); fit(); render(); });
+      return geocodeMissing().then(function () { drawLine(null); endMarker(); startMarker(); fit(); render();
+        /* 21 Dec 2026 (owner): a saved run opened again shows its saved route, in the saved order. It used to show only
+           "Plan best route", and pressing it put Google's order back over the order the owner had set by hand. Done only
+           while the run still holds exactly the saved stops. */
+        if (S.run) { var so = []; try { so = JSON.parse(S.run.x_stop_order || '[]').map(function (p) { return p.picking; }); } catch (e3) { }
+          var ch = chosen().map(function (s) { return s.id; }), ord = so.filter(function (id) { return ch.indexOf(id) >= 0; });
+          if (ord.length && ord.length === ch.length && ord.length === so.length) { S.route = { order: ord, base: null }; plan(true); } } });
     });
   }).catch(function (e) {
     if (!document.getElementById('side')) { el.innerHTML = '<div id="side"></div>'; var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }
