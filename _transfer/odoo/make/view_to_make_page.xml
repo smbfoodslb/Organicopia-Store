@@ -193,8 +193,8 @@
             <button type="button" class="chip" data-f="buy">Bought in</button>
             <!-- 2 Dec 2026 (owner): the same deliveries as one card per day, and the bake list (view_day_board_page.xml) -->
             <a class="chip" href="/to-make/board" style="text-decoration:none">By day</a>
-            <t t-foreach="[r for r in runs_open if not r.x_left_at and runp[r.id]]" t-as="r"><a t-att-class="'runchip on' if r.id == runsel else 'runchip'" t-att-href="'/to-make?run=%d' % r.id">Run <t t-out="r.x_run_no"/> · <t t-out="r.x_day_label"/> · <t t-out="len(runp[r.id])"/> orders</a></t>
-            <a t-if="allp" t-att-class="'runchip on' if runall else 'runchip'" href="/to-make?run=all">All runs</a>
+            <t t-foreach="[r for r in runs_open if not r.x_left_at and runp[r.id]]" t-as="r"><a t-att-class="'runchip on' if r.id == runsel else 'runchip'" t-att-href="'/to-make' if r.id == runsel else '/to-make?run=%d' % r.id">Run <t t-out="r.x_run_no"/> · <t t-out="r.x_day_label"/> · <t t-out="len(runp[r.id])"/> orders</a></t>
+            <a t-if="allp" t-att-class="'runchip on' if runall else 'runchip'" t-att-href="'/to-make' if runall else '/to-make?run=all'">All runs</a>
             <button type="button" class="mkbtn" id="mkall" style="margin-left:auto" hidden="hidden">Create all MOs</button>
           </div>
           <div class="tbl">
