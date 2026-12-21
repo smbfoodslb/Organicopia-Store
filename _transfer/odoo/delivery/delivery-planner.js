@@ -383,7 +383,8 @@
     if (S.end.mode === 'other' && S.end.lat == null) { S.err = 'Set where the run ends: press "Set end point", then click the place on the map.'; return render(); }
     if (S.start.mode === 'other' && S.start.lat == null) { S.err = 'Set where the run starts: press "Set start point", then click the place on the map.'; return render(); }
     if (S.start.mode === 'first' && !list.some(function (s) { return s.id === S.start.first; })) { S.err = 'Choose the first delivery under "Run starts".'; return render(); }
-    var ids = keepOrder && S.route ? S.route.order.slice() : list.map(function (s) { return s.id; });
+    var ids = keepOrder && S.restore ? S.restore.slice() : keepOrder && S.route ? S.route.order.slice() : list.map(function (s) { return s.id; });
+    S.restore = null;
     if (S.end.mode === 'last') {
       if (keepOrder) { S.end.last = ids[ids.length - 1]; }
       else {
@@ -556,7 +557,7 @@
     if (S.route) {
       var r = S.route, dk = r.base ? r.base.km - r.km : 0, dm = r.base ? r.base.minutes - r.minutes : 0;
       h += '<h2>Route</h2><div class="box"><div class="big">' + r.order.length + ' stops · ' + r.km.toFixed(1) + ' km · ' + dur(r.minutes) + ' driving</div>' +
-        (r.manual ? '<div class="leg">Your own order. Google\'s best order was ' + (S.best && r.km - S.best.km > 0.05 ? (r.km - S.best.km).toFixed(1) + ' km shorter' : 'the same length') + '.</div>' :
+        (r.manual ? (!S.best ? '<div class="leg">The saved order.</div>' : '<div class="leg">Your own order. Google\'s best order was ' + (r.km - S.best.km > 0.05 ? (r.km - S.best.km).toFixed(1) + ' km shorter' : 'the same length') + '.</div>') :
           (dk > 0.05 || dm > 0 ? '<div class="leg">Best order saves ' + Math.max(dk, 0).toFixed(1) + ' km and ' + Math.max(dm, 0) + ' min compared with the list order.</div>' : '<div class="leg">The list order was already the best one.</div>')) + '<div style="margin-top:8px">';
       r.order.forEach(function (id, i) {
         var s = byId(id), l = r.legs[i];
@@ -643,7 +644,7 @@
            while the run still holds exactly the saved stops. */
         if (S.run) { var so = []; try { so = JSON.parse(S.run.x_stop_order || '[]').map(function (p) { return p.picking; }); } catch (e3) { }
           var ch = chosen().map(function (s) { return s.id; }), ord = so.filter(function (id) { return ch.indexOf(id) >= 0; });
-          if (ord.length && ord.length === ch.length && ord.length === so.length) { S.route = { order: ord, base: null }; plan(true); } } });
+          if (ord.length && ord.length === ch.length && ord.length === so.length) { S.restore = ord; plan(true); } } });
     });
   }).catch(function (e) {
     if (!document.getElementById('side')) { el.innerHTML = '<div id="side"></div>'; var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }
