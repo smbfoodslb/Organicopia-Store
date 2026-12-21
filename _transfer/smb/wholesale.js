@@ -252,7 +252,7 @@ function renderCart() {
 
 let modalNum = null;
 function renderModalPrice() { const p = byNum[modalNum]; const q = cart[modalNum] || 0;
-  $("modalPrice").innerHTML = LOCKED() ? lockHtml() : purchasable(p) ? priceHtml(p) + controlHtml(p) + (q ? `<div class="qtyrow" style="width:100%"><span class="hint">${money(lineAmt(p, q))} in your order</span></div>` : "") : `<div class="unavail" style="border:0;padding:0;margin:0">${unavailText(p)}</div>` }
+  $("modalPrice").innerHTML = optsHtml(p) + (LOCKED() ? lockHtml() : purchasable(p) ? priceHtml(p) + controlHtml(p) + (q ? `<div class="qtyrow" style="width:100%"><span class="hint">${money(lineAmt(p, q))} in your order</span></div>` : "") : `<div class="unavail" style="border:0;padding:0;margin:0">${unavailText(p)}</div>`) }
 function openProduct(num) { const p = byNum[num]; modalNum = num;
   $("modalImg").src = imgSrc(p); $("modalImg").alt = p.name; renderGallery(p);
   $("modalCat").textContent = `${p.ref || ""} · ${p.brand || ""} · ${p.cat}`.replace(/^ · /, "");
@@ -275,6 +275,8 @@ document.body.addEventListener("click", e => {
   // 20 Dec 2026 (owner): a click on plain card text (name, description, tags, option labels) reached the shelf itself,
   // which carries data-cat like the category chips, and scrolled back to the top of the shelf. The shelf is ignored.
   if (t && t.classList.contains("group")) return;
+  // 21 Dec 2026 (owner): the flavour / size buttons are also in the product popup; a pick there swaps the popup and the card behind it.
+  if (t && t.dataset.pick && t.closest("#productModal")) { const n = +t.dataset.pick; SEL[groupOf[n]] = n; const c = document.querySelector(`.card[data-gid="${groupOf[n]}"]`); if (c) c.outerHTML = cardHtml(byNum[n]); openProduct(n); return }
   if (t && t.dataset.pick) { const n = +t.dataset.pick; SEL[groupOf[n]] = n; const el = t.closest(".card"); if (el) el.outerHTML = cardHtml(byNum[n]); return }
   if (t && t.dataset.notify) { requestNotify(+t.dataset.notify); return }
   if (!t) return;

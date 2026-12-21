@@ -248,7 +248,7 @@ function renderCart() {
 
 let modalNum = null;
 function renderModalTiers() { const p = byNum[modalNum]; const q = cart[modalNum] || 0;
-  $("modalTiers").innerHTML = purchasable(p) ? tierHtml(p, q) + (q ? `<div class="qtyrow"><span class="qty"><button type="button" data-dec="${p.num}">−</button><span>${q}</span><button type="button" data-inc="${p.num}">+</button></span><span class="amt">${saveHtml(p, q)}${saleOn() ? `<s class="was">${money(p.tiers[0].price * q)}</s>` : ""}<span>${money(unitPrice(p, q) * q)} in basket</span></span></div>` : "") : `<div class="unavail">${unavailText(p)}</div>` }
+  $("modalTiers").innerHTML = optsHtml(p) + (purchasable(p) ? tierHtml(p, q) + (q ? `<div class="qtyrow"><span class="qty"><button type="button" data-dec="${p.num}">−</button><span>${q}</span><button type="button" data-inc="${p.num}">+</button></span><span class="amt">${saveHtml(p, q)}${saleOn() ? `<s class="was">${money(p.tiers[0].price * q)}</s>` : ""}<span>${money(unitPrice(p, q) * q)} in basket</span></span></div>` : "") : `<div class="unavail">${unavailText(p)}</div>`) }
 function openProduct(num) { const p = byNum[num]; modalNum = num;
   $("modalImg").src = imgSrc(p); $("modalImg").alt = p.name; renderGallery(p); $("modalCat").textContent = p.cat + (isMade(p) ? " · Made with Intention" : " · Sourced with Intention");
   $("modalName").textContent = p.name; $("modalSub").textContent = subText(p);
@@ -270,6 +270,8 @@ document.body.addEventListener("click", e => {
   // 20 Dec 2026 (owner): a click on plain card text reached the shelf itself (it carries data-cat like the category
   // chips) and scrolled back to the top of the shelf. The shelf is ignored.
   if (t.classList.contains("group")) return;
+  // 21 Dec 2026 (owner): the flavour / size buttons are also in the product popup; a pick there swaps the popup and the card behind it.
+  if (t.dataset.pick && t.closest("#productModal")) { const n = +t.dataset.pick; SEL[groupOf[n]] = n; const c = document.querySelector(`.card[data-gid="${groupOf[n]}"]`); if (c) c.outerHTML = cardHtml(byNum[n]); openProduct(n); return }
   if (t.dataset.pick) { const n = +t.dataset.pick; SEL[groupOf[n]] = n; const el = t.closest(".card"); if (el) el.outerHTML = cardHtml(byNum[n]); return }
   if (t.dataset.notify) { openNotify(+t.dataset.notify); return }
   if (t.dataset.cat) { category = t.dataset.cat; renderChips(); scrollToGroup(category); return }

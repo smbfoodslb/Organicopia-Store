@@ -381,6 +381,16 @@ footer a{color:var(--band-fg)}
 .modalbox .thumbs button.nf span{max-width:64px}
 .modalbox .photo.is-nut #modalImg{cursor:zoom-in;max-height:min(400px,60vh)}
 
+/* 20 Dec 2026 (owner): on a desktop the catalog showed 6 cards across and looked crowded. Now four cards across, as on
+   the retail site; narrower screens keep the automatic layout (3, then 2 on a phone). */
+@media (min-width:1240px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}}
+
+/* 20 Dec 2026 (later, owner): with four cards across on the 1760px page the photos looked oversized and the page felt
+   crowded. The page is centred with air on both sides like the retail site (1240px; it was 1760px since 29 Nov). The
+   chips still wrap on desktop. */
+.wrap{max-width:1240px}
+.story .wrap{max-width:1240px}
+
 /* 20 Dec 2026 (owner): one card per product with a flavour / size choice - the option buttons on the card. A greyed,
    struck-through button is a variant that is out of stock; the small number is how many of it are in the basket. */
 .optbox{display:flex;flex-direction:column;gap:6px;margin:2px 0 10px}
