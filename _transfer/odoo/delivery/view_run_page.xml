@@ -221,17 +221,22 @@
           </t>
           <t t-set="got" t-value="sum([e.x_input for e in cashdone.values() if e.x_state in ('review', 'confirmed')])"/>
           <t t-set="todo" t-value="sum([e.x_input for e in cashdone.values() if e.x_state == 'expected'])"/>
+          <!-- 21 Dec 2026 (owner): cash expected at a stop the driver reported "not delivered" is not waited for: it must not hide the "Where is this cash now?" question -->
+          <t t-set="failsales" t-value="request.env['stock.picking'].sudo().browse([l.x_picking for l in lines if l.x_report == 'failed' and l.x_picking &gt; 0]).mapped('sale_id').ids"/>
+          <t t-set="todo_fail" t-value="sum([e.x_input for k, e in cashdone.items() if e.x_state == 'expected' and k in failsales])"/>
+          <t t-set="todo_open" t-value="todo - todo_fail"/>
           <t t-set="paidout" t-value="sum([e.x_input for e in paidmap.values() if e.x_state in ('review', 'confirmed')])"/>
           <div t-if="cashdone" class="total">
             <div class="tl"><t t-if="paidout &gt; 0.005">Cash to hand over</t><t t-else="">Total cash collected on this run</t></div>
             <div class="tv">$<t t-out="'%.2f' % (got - paidout)"/></div>
             <div t-if="paidout &gt; 0.005" class="ts">Collected $<t t-out="'%.2f' % got"/> − paid at pick-up $<t t-out="'%.2f' % paidout"/></div>
-            <div t-if="todo &gt; 0.005" class="ts">Still to collect: $<t t-out="'%.2f' % todo"/></div>
+            <div t-if="todo_open &gt; 0.005" class="ts">Still to collect: $<t t-out="'%.2f' % todo_open"/></div>
+            <div t-if="todo_fail &gt; 0.005" class="ts">Not collected (not delivered): $<t t-out="'%.2f' % todo_fail"/></div>
             <div class="ts"><t t-out="len([e for e in cashdone.values() if e.x_state in ('review', 'confirmed')])"/> payment(s) reported.<t t-if="run.x_who != 'owner'"> Hand this amount to the manager.</t></div>
           </div>
           <t t-set="pend" t-value="[e for e in cashdone.values() if e.x_state == 'review']"/>
           <div t-if="run.x_handover == 'ok5'" class="ho" id="ho"><div class="hs">Melissa accepted the cash of this run.</div></div>
-          <div t-elif="run.x_who in ('5', '7') and pend and todo &lt;= 0.005 and run.x_reported in ('all', 'ok')" class="ho" id="ho">
+          <div t-elif="run.x_who in ('5', '7') and pend and todo_open &lt;= 0.005 and run.x_reported in ('all', 'ok')" class="ho" id="ho">
             <div class="hq">Where is this cash now?</div>
             <div t-if="run.x_handover == 'wait5'" class="hs">You reported: handed to Melissa. She accepts it on the shop tablet.</div>
             <div t-if="run.x_handover == 'owner'" class="hs">You reported: handed to Mustafa.</div>
