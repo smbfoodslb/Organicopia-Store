@@ -1,0 +1,152 @@
+<div style="margin: 0px; padding: 0px;">
+<!-- SMB, 21 Dec 2026 (owner): the "Your cart is waiting" email in the same design as the order emails of each site
+     (template "Sales: Payment Done"): Organicopia for the retail site (website 1), SMB Foods for the wholesale site. -->
+<t t-set="o_lines" t-value="object.order_line.filtered(lambda l: not l.display_type)"></t>
+<t t-set="o_items" t-value="o_lines.filtered(lambda l: not l.is_delivery and not l.reward_id)"></t>
+<t t-set="o_rewards" t-value="o_lines.filtered(lambda l: l.reward_id)"></t>
+<t t-set="o_resume" t-value="'%s/shop/cart?id=%s&amp;access_token=%s' % (object.get_base_url(), object.id, object.access_token)"></t>
+<t t-if="object.website_id.id == 1">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background-color:#F6E9D6;margin:0;padding:0;border-collapse:collapse;">
+<tr><td align="center" style="padding:24px 10px;">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background-color:#FFFDF9;border:1px solid #e2d4bd;border-radius:14px;border-collapse:separate;">
+<tr><td align="center" style="padding:30px 32px 6px 32px;">
+<a href="https://www.organicopia-lb.com/store" style="text-decoration:none;"><img src="https://www.organicopia-lb.com/org/email-logo.png" width="230" alt="Organicopia" style="width:230px;max-width:70%;height:auto;border:0;"></a>
+</td></tr>
+<tr><td align="center" style="padding:14px 32px 0 32px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#7C8466;">
+Your cart
+</td></tr>
+<tr><td align="center" style="padding:6px 32px 0 32px;font-family:'Gilda Display',Georgia,'Times New Roman',serif;font-size:30px;line-height:38px;color:#033649;">
+Your cart is waiting
+</td></tr>
+<tr><td align="center" style="padding:14px 40px 4px 40px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#033649;">
+Hello <t t-out="(object.partner_id.name or '').split(' ')[0]"></t>, you left a few things in your cart and did not finish your order.
+They are still here for you. If you have a question about a product, just reply to this email.
+</td></tr>
+<tr t-if="'hide_recovery_button' not in ctx"><td align="center" style="padding:22px 32px 0 32px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;"><tr>
+<td align="center" style="background-color:#033649;border-radius:999px;">
+<a t-att-href="o_resume" target="_blank" style="display:inline-block;padding:13px 34px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;color:#F6E9D6;text-decoration:none;">Finish my order</a>
+</td></tr></table>
+</td></tr>
+<tr><td style="padding:26px 32px 0 32px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
+<tr><td colspan="3" style="padding:0 0 10px 0;border-bottom:2px solid #033649;font-family:'Gilda Display',Georgia,'Times New Roman',serif;font-size:19px;color:#033649;">In your cart</td></tr>
+<t t-foreach="o_items" t-as="line">
+<tr>
+<td width="60" valign="middle" style="width:60px;padding:12px 0;border-bottom:1px solid #e2d4bd;">
+<img t-if="line.product_id.is_published" t-att-src="'https://www.organicopia-lb.com/web/image/product.product/%s/image_128' % line.product_id.id" width="48" height="48" alt="" style="width:48px;height:48px;border-radius:8px;border:1px solid #e2d4bd;display:block;background-color:#FBF5EA;">
+</td>
+<td valign="middle" style="padding:12px 8px 12px 0;border-bottom:1px solid #e2d4bd;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#033649;">
+<span style="font-weight:600;" t-out="(line.name or line.product_id.display_name or '').split('\n')[0].split('] ', 1)[-1]"></span><br>
+<span style="font-size:13px;color:#5b6a68;">Qty <t t-out="'%g' % line.product_uom_qty"></t><t t-if="line.product_uom_id != line.product_id.uom_id"> × <t t-out="line.product_uom_id.name"></t></t></span>
+</td>
+<td align="right" valign="middle" style="padding:12px 0;border-bottom:1px solid #e2d4bd;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;color:#033649;white-space:nowrap;" t-out="format_amount(line.price_total, object.currency_id)"></td>
+</tr>
+</t>
+<t t-foreach="o_rewards" t-as="line">
+<tr>
+<td colspan="2" style="padding:10px 8px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;color:#7C8466;" t-out="(line.name or line.product_id.display_name or '').split('\n')[0]"></td>
+<td align="right" style="padding:10px 0 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;color:#7C8466;white-space:nowrap;"><t t-if="line.price_total &lt; 0">− </t><t t-out="format_amount(abs(line.price_total), object.currency_id)"></t></td>
+</tr>
+</t>
+<t t-foreach="o_lines.filtered(lambda l: l.is_delivery)" t-as="line">
+<tr>
+<td colspan="2" style="padding:10px 8px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;color:#5b6a68;" t-out="(line.name or line.product_id.display_name or '').split('\n')[0]"></td>
+<td align="right" style="padding:10px 0 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;color:#5b6a68;white-space:nowrap;" t-out="format_amount(line.price_total, object.currency_id)"></td>
+</tr>
+</t>
+<tr>
+<td colspan="2" style="padding:14px 8px 0 0;font-family:'Gilda Display',Georgia,'Times New Roman',serif;font-size:20px;color:#033649;">Total <span style="font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;color:#5b6a68;">VAT included</span></td>
+<td align="right" style="padding:14px 0 0 0;font-family:'Gilda Display',Georgia,'Times New Roman',serif;font-size:22px;color:#033649;white-space:nowrap;" t-out="format_amount(object.amount_total, object.currency_id)"></td>
+</tr>
+</table>
+</td></tr>
+<tr><td align="center" style="padding:26px 32px 6px 32px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;"><tr>
+<td align="center" style="background-color:#F6E9D6;border:1px solid #033649;border-radius:999px;">
+<a href="https://wa.me/96170649386" style="display:inline-block;padding:12px 28px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;color:#033649;text-decoration:none;">Message us on WhatsApp</a>
+</td></tr></table>
+</td></tr>
+<tr><td align="center" style="padding:10px 40px 28px 40px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:21px;color:#5b6a68;">
+Prefer to order with us directly? Reply to this email or message us on WhatsApp at +961 70 649 386.
+</td></tr>
+<tr><td align="center" style="padding:20px 32px 22px 32px;background-color:#033649;border-radius:0 0 13px 13px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;line-height:20px;color:#F6E9D6;">
+<span style="font-family:'Gilda Display',Georgia,'Times New Roman',serif;font-size:15px;font-style:italic;">Rooted in Nature. Sourced with Intention.</span><br>
+<a href="https://www.organicopia-lb.com/store" style="color:#EFB453;text-decoration:none;">www.organicopia-lb.com</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</t>
+<t t-else="">
+<t t-set="f_body" t-value="&quot;font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;&quot;"></t>
+<t t-set="f_disp" t-value="&quot;font-family:'DM Serif Display',Georgia,'Times New Roman',serif;&quot;"></t>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background-color:#eef6f4;margin:0;padding:0;border-collapse:collapse;">
+<tr><td align="center" style="padding:24px 10px;">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #cfe3df;border-radius:12px;border-collapse:separate;">
+<tr><td align="center" style="padding:28px 32px 26px 32px;background-color:#123d36;border-radius:11px 11px 0 0;">
+<a href="https://www.smbfoods-lb.com" style="text-decoration:none;"><img src="https://www.smbfoods-lb.com/smb/email-logo.png" width="120" alt="SMB - Soul Mind Body Foods" style="width:120px;height:auto;border:0;"></a>
+<div t-attf-style="padding-top:18px;{{ f_body }}font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#3fa06f;">Your cart</div>
+<div t-attf-style="padding-top:4px;{{ f_disp }}font-size:30px;line-height:38px;color:#b1ddd8;">Your cart is waiting</div>
+</td></tr>
+<tr><td align="center" t-attf-style="padding:24px 40px 4px 40px;{{ f_body }}font-size:15px;line-height:24px;color:#1c2b28;">
+Hello <t t-out="(object.partner_id.name or '').split(' ')[0]"></t>, you started an order with us and did not finish it.
+Your cart is saved. If you have a question about a product, pricing or delivery, just reply to this email.
+</td></tr>
+<tr t-if="'hide_recovery_button' not in ctx"><td align="center" style="padding:22px 32px 0 32px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;"><tr>
+<td align="center" style="background-color:#3fa06f;border-radius:6px;">
+<a t-att-href="o_resume" target="_blank" t-attf-style="display:inline-block;padding:13px 34px;{{ f_body }}font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">Finish my order</a>
+</td></tr></table>
+</td></tr>
+<tr><td style="padding:24px 32px 0 32px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
+<tr><td colspan="3" t-attf-style="padding:0 0 10px 0;border-bottom:2px solid #3fa06f;{{ f_disp }}font-size:20px;color:#123d36;">In your cart</td></tr>
+<t t-foreach="o_items" t-as="line">
+<tr>
+<td width="60" valign="middle" style="width:60px;padding:12px 0;border-bottom:1px dotted #b9d3cd;">
+<img t-if="line.product_id.is_published" t-att-src="'https://www.smbfoods-lb.com/web/image/product.product/%s/image_128' % line.product_id.id" width="48" height="48" alt="" style="width:48px;height:48px;border-radius:6px;border:1px solid #cfe3df;display:block;background-color:#ffffff;">
+</td>
+<td valign="middle" t-attf-style="padding:12px 8px 12px 0;border-bottom:1px dotted #b9d3cd;{{ f_body }}font-size:14px;line-height:20px;color:#1c2b28;">
+<span style="font-weight:600;" t-out="(line.name or line.product_id.display_name or '').split('\n')[0].split('] ', 1)[-1]"></span><br>
+<span style="font-size:13px;color:#5a6965;">Qty <t t-out="'%g' % line.product_uom_qty"></t><t t-if="line.product_uom_id != line.product_id.uom_id"> × <t t-out="line.product_uom_id.name"></t></t></span>
+</td>
+<td align="right" valign="middle" t-attf-style="padding:12px 0;border-bottom:1px dotted #b9d3cd;{{ f_body }}font-size:14px;color:#1c2b28;white-space:nowrap;" t-out="format_amount(line.price_total, object.currency_id)"></td>
+</tr>
+</t>
+<t t-foreach="o_rewards" t-as="line">
+<tr>
+<td colspan="2" t-attf-style="padding:10px 8px 0 0;{{ f_body }}font-size:14px;color:#3fa06f;" t-out="(line.name or line.product_id.display_name or '').split('\n')[0]"></td>
+<td align="right" t-attf-style="padding:10px 0 0 0;{{ f_body }}font-size:14px;color:#3fa06f;white-space:nowrap;"><t t-if="line.price_total &lt; 0">− </t><t t-out="format_amount(abs(line.price_total), object.currency_id)"></t></td>
+</tr>
+</t>
+<t t-foreach="o_lines.filtered(lambda l: l.is_delivery)" t-as="line">
+<tr>
+<td colspan="2" t-attf-style="padding:10px 8px 0 0;{{ f_body }}font-size:14px;color:#5a6965;" t-out="(line.name or line.product_id.display_name or '').split('\n')[0]"></td>
+<td align="right" t-attf-style="padding:10px 0 0 0;{{ f_body }}font-size:14px;color:#5a6965;white-space:nowrap;" t-out="format_amount(line.price_total, object.currency_id)"></td>
+</tr>
+</t>
+<tr>
+<td colspan="2" t-attf-style="padding:14px 8px 0 0;{{ f_disp }}font-size:20px;color:#123d36;">Total <span t-attf-style="{{ f_body }}font-size:12px;color:#5a6965;">VAT included</span></td>
+<td align="right" t-attf-style="padding:14px 0 0 0;{{ f_disp }}font-size:22px;color:#123d36;white-space:nowrap;" t-out="format_amount(object.amount_total, object.currency_id)"></td>
+</tr>
+</table>
+</td></tr>
+<tr><td align="center" style="padding:26px 32px 6px 32px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;"><tr>
+<td align="center" style="background-color:#123d36;border-radius:6px;">
+<a href="https://wa.me/96178879350" t-attf-style="display:inline-block;padding:13px 28px;{{ f_body }}font-size:14px;font-weight:600;color:#b1ddd8;text-decoration:none;">Message us on WhatsApp</a>
+</td></tr></table>
+</td></tr>
+<tr><td align="center" t-attf-style="padding:10px 40px 28px 40px;{{ f_body }}font-size:13px;line-height:21px;color:#5a6965;">
+Prefer to order with our team directly? Reply to this email or message us on WhatsApp at +961 78 879 350.
+</td></tr>
+<tr><td align="center" t-attf-style="padding:20px 32px 22px 32px;background-color:#123d36;border-radius:0 0 11px 11px;{{ f_body }}font-size:12px;line-height:20px;color:#b1ddd8;">
+<span t-attf-style="{{ f_disp }}font-size:17px;">Soul Mind Body Foods</span><br>
+<a href="mailto:sales@smbfoods-lb.com" style="color:#b1ddd8;text-decoration:none;">sales@smbfoods-lb.com</a> | +961 78 879 350 | <a href="https://www.smbfoods-lb.com" style="color:#b1ddd8;text-decoration:none;">www.smbfoods-lb.com</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</t>
+</div>
