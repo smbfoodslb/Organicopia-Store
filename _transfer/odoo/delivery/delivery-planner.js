@@ -226,8 +226,12 @@
       icon: { path: google.maps.SymbolPath.CIRCLE, scale: 13, fillColor: s.virtual ? '#c0392b' : s.pin === 'saved' ? '#123d36' : '#e08a00', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }
     });
     if (s.virtual) { s.marker.setDraggable(false); return; }
-    s.marker.addListener('dragend', function (e) { setPin(s, e.latLng.lat(), e.latLng.lng()); });
+    s.marker.addListener('dragend', function (e) { askPin(s, e.latLng.lat(), e.latLng.lng()); });
   }
+  /* 21 Dec 2026 (owner): a pin dragged on the map is not saved at once (one was moved by accident while moving the map).
+     The page asks first: "Move pin" saves the new place, "Put it back" returns the pin to where it was. */
+  function undoPin() { var m = S.pinMove, s = m ? byId(m.id) : null; S.pinMove = null; if (s && s.marker && s.lat != null) { s.marker.setPosition({ lat: s.lat, lng: s.lng }); } }
+  function askPin(s, lat, lng) { if (S.pinMove && S.pinMove.id !== s.id) { undoPin(); } S.pinMove = { id: s.id, lat: lat, lng: lng }; S.msg = ''; S.err = ''; render(); }
   function setPin(s, lat, lng) {
     S.stops.forEach(function (o) { if (o.partner === s.partner) { o.lat = lat; o.lng = lng; o.pin = 'saved'; } }); S.stops.forEach(marker);
     S.pinFor = null; S.route = null; drawLine(null); S.err = '';
@@ -487,6 +491,7 @@
     if (S.end.pick) { h += '<div class="msg">Click on the map where the run ends. <button class="small" data-a="noendpin">Cancel</button></div>'; }
     if (S.err) { h += '<div class="err">' + esc(S.err) + '</div>'; }
     if (S.msg) { h += '<div class="msg">' + esc(S.msg) + '</div>'; }
+    if (S.pinMove && byId(S.pinMove.id)) { h += '<div class="err" style="position:sticky;top:0;z-index:5;font-weight:600">Move the pin for <b>' + esc(names(byId(S.pinMove.id))) + '</b> to where you dropped it? <button class="small" data-a="pinyes">Move pin</button> <button class="small" data-a="pinno">Put it back</button></div>'; }
     if (S.pinFor) { h += '<div class="msg">Click the place on the map for <b>' + esc(byId(S.pinFor).name) + '</b>. <button class="small" data-a="nopin">Cancel</button></div>'; }
     S.stops.forEach(function (s) { if (s.on && hid(s)) { s.on = false; } });
     var nHid = S.stops.filter(hid).length;
@@ -586,6 +591,8 @@
     var a = t.getAttribute('data-a'), id = parseInt(t.getAttribute('data-id'), 10), s = byId(id);
     if (a === 'readyonly') { S.readyOnly = t.checked; try { localStorage.setItem('smbReadyOnly', S.readyOnly ? '1' : '0'); } catch (e2) { } if (S.stops.some(function (o) { return o.on && hid(o); })) { S.route = null; S.saved = null; drawLine(null); } return render(); }
     if (a === 'tick') { s.on = t.checked; S.route = null; S.saved = null; drawLine(null); render(); }
+    else if (a === 'pinyes') { var pm = S.pinMove, ps2 = pm ? byId(pm.id) : null; S.pinMove = null; if (ps2) { setPin(ps2, pm.lat, pm.lng); } else { render(); } }
+    else if (a === 'pinno') { undoPin(); S.msg = 'Pin put back. Nothing was changed.'; render(); }
     else if (a === 'pin') { S.pinFor = id; S.msg = ''; S.err = ''; render(); }
     else if (a === 'nopin') { S.pinFor = null; render(); }
     else if (a === 'endpin') { S.end.pick = true; S.start.pick = false; S.pinFor = null; S.msg = ''; S.err = ''; render(); }
