@@ -20,6 +20,10 @@
         .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
         .chip{border:1px solid #cfd8d5;background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-weight:600;color:#34443f}
         .chip.on{background:#123d36;border-color:#123d36;color:#fff}
+        /* 21 Dec 2026: one button per open delivery run */
+        .runchip{border:1px solid #b5651d;background:#fff;border-radius:20px;padding:8px 14px;font-weight:700;color:#8a4a12;text-decoration:none}
+        .runchip.on{background:#b5651d;color:#fff}
+        .runsub{font-weight:700;color:#8a4a12;margin-bottom:4px}
         .tbl{background:#fff;border:1px solid #dfe5e2;border-radius:10px;overflow-x:auto}
         table{border-collapse:collapse;width:100%;min-width:760px}
         th,td{padding:10px 7px;text-align:center;border-bottom:1px solid #eef1f0;white-space:nowrap}
@@ -77,7 +81,21 @@
           <!-- 15 Dec 2026 (owner): an order handed to its courier whose delivery is not validated yet still sits in Odoo's on-hand
                figure although its goods have left: those quantities are taken off "On hand" and the delivery is named on the row -->
           <t t-set="gone" t-value="E['stock.move'].sudo().search([('company_id', 'in', [1, 3]), ('picking_id.picking_type_code', '=', 'outgoing'), ('state', 'in', ('confirmed', 'waiting', 'partially_available', 'assigned')), '|', ('picking_id.sale_id.x_courier_handed', '!=', False), ('picking_id', 'in', leftp), ('product_id.is_storable', '=', True)])"/>
+          <!-- 21 Dec 2026 (owner): "a button for the Runs showing what needs to be made for that specific run", so the
+               first run goes out first and the next one is worked on while the driver is on the road. /to-make?run=ID keeps
+               only that run's deliveries (taken from the run's saved stop order: stops, courier drop-off orders, grouped
+               stops). Runs that go out before it (earlier date, then lower number) are served first: their quantities are
+               taken off "On hand". Orders waiting for confirmation and the owner's bring boxes are left out of a run view. -->
+          <t t-set="runs_open" t-value="E['x_delivery_run'].sudo().search([('x_state', 'in', ('draft', 'sent')), ('x_deliveries_done', '=', False)], order='x_date, id')"/>
+          <t t-set="runp" t-value="{r.id: [o['picking'] for s in json.loads(r.x_stop_order or '[]') for o in ([s] + list(s.get('orders') or []) + [({'picking': g} if isinstance(g, int) else g) for g in (s.get('group') or [])]) if isinstance(o, dict) and (o.get('picking') or 0) &gt; 0] for r in runs_open}"/>
+          <t t-set="runsel" t-value="int(request.params.get('run')) if str(request.params.get('run') or '').isdigit() else 0"/>
+          <t t-set="runsel" t-value="runsel if runsel in runp else 0"/>
+          <t t-set="runcur" t-value="[r for r in runs_open if r.id == runsel]"/>
+          <t t-set="earlyp" t-value="[pid for r in runs_open if runcur and (str(r.x_date or ''), r.id) &lt; (str(runcur[0].x_date or ''), runcur[0].id) for pid in runp[r.id]]"/>
+          <t t-set="early" t-value="E['stock.move'].sudo().browse([m.id for m in moves if m.picking_id.id in earlyp])"/>
+          <t t-set="moves" t-value="E['stock.move'].sudo().browse([m.id for m in moves if m.picking_id.id in runp[runsel]]) if runsel else moves"/>
           <t t-set="waits" t-value="E['sale.order.line'].sudo().search([('order_id.state', '=', 'sent'), ('order_id.website_id', '!=', False), ('order_id.company_id', 'in', [1, 3]), ('product_id.is_storable', '=', True)])"/>
+          <t t-set="waits" t-value="waits[:0] if runsel else waits"/>
           <t t-set="mos" t-value="E['mrp.production'].sudo().search([('company_id', 'in', [1, 3]), ('state', 'in', ('confirmed', 'progress', 'to_close'))])"/>
           <t t-set="now" t-value="datetime.datetime.now()"/>
           <!-- no lambdas that reach outside their own arguments: QWeb does not resolve template variables inside them -->
@@ -86,7 +104,7 @@
           <t t-set="tomorrow" t-value="today + datetime.timedelta(days=1)"/>
           <t t-set="mday" t-value="{m.id: ((m.picking_id.scheduled_date or now) + datetime.timedelta(hours=tzh)).date() for m in moves}"/>
           <t t-set="products" t-value="(moves.mapped('product_id') | waits.mapped('product_id')).sorted('default_code')"/>
-          <t t-set="rows" t-value="[{'p': p, 'mv': [m for m in moves if m.product_id.id == p.id], 'wt': sum([l.product_uom_qty for l in waits if l.product_id.id == p.id]), 'h3': max(min(0, p.with_context(allowed_company_ids=[3]).qty_available), p.with_context(allowed_company_ids=[3]).qty_available - sum([g.product_uom_qty for g in gone if g.product_id.id == p.id and g.company_id.id == 3])), 'h1': max(min(0, p.with_context(allowed_company_ids=[1]).qty_available), p.with_context(allowed_company_ids=[1]).qty_available - sum([g.product_uom_qty for g in gone if g.product_id.id == p.id and g.company_id.id == 1])), 'mk': sum([o.product_qty for o in mos if o.product_id.id == p.id]), 'mk3': sum([o.product_qty for o in mos if o.product_id.id == p.id and o.company_id.id == 3]), 'bom': bool(p.bom_ids or p.product_tmpl_id.bom_ids)} for p in products]"/>
+          <t t-set="rows" t-value="[{'p': p, 'mv': [m for m in moves if m.product_id.id == p.id], 'wt': sum([l.product_uom_qty for l in waits if l.product_id.id == p.id]), 'h3': max(min(0, p.with_context(allowed_company_ids=[3]).qty_available), p.with_context(allowed_company_ids=[3]).qty_available - sum([g.product_uom_qty for g in (gone | early) if g.product_id.id == p.id and g.company_id.id == 3])), 'h1': max(min(0, p.with_context(allowed_company_ids=[1]).qty_available), p.with_context(allowed_company_ids=[1]).qty_available - sum([g.product_uom_qty for g in (gone | early) if g.product_id.id == p.id and g.company_id.id == 1])), 'mk': sum([o.product_qty for o in mos if o.product_id.id == p.id]), 'mk3': sum([o.product_qty for o in mos if o.product_id.id == p.id and o.company_id.id == 3]), 'bom': bool(p.bom_ids or p.product_tmpl_id.bom_ids)} for p in products]"/>
           <t t-set="rows" t-value="[dict(r, late=sum([m.product_uom_qty for m in r['mv'] if mday[m.id] &lt; today]), d0=sum([m.product_uom_qty for m in r['mv'] if mday[m.id] == today]), d1=sum([m.product_uom_qty for m in r['mv'] if mday[m.id] == tomorrow]), d2=sum([m.product_uom_qty for m in r['mv'] if mday[m.id] &gt; tomorrow]), tot=sum([m.product_uom_qty for m in r['mv']]), dem3=sum([m.product_uom_qty for m in r['mv'] if m.company_id.id == 3]), dem1=sum([m.product_uom_qty for m in r['mv'] if m.company_id.id == 1])) for r in rows]"/>
           <!-- 30 Nov 2026 (owner): each company's orders are covered by its own stock. smbfoods orders: smbfoods stock and
                smbfoods manufacturing only (SMBF stock is not counted). SMBF orders: SMBF stock and manufacturing, plus what
@@ -116,7 +134,7 @@
           <t t-set="tm3" t-value="{r['p']: r['need3'] for r in rows if r['bom'] and r['need3'] &gt; 0}"/>
           <t t-set="tm3" t-value="{p: max(tm3.get(p, 0), sum([l.x_qty for l in el3 if l.x_product_id == p])) for p in list(tm3) + [l.x_product_id for l in el3]}"/>
           <t t-set="cb" t-value="E['mrp.bom'].sudo()._bom_find(E['product.product'].sudo().browse([p.id for p in tm3]), company_id=3, bom_type='normal')"/>
-          <t t-set="cl" t-value="[(bl.product_id, bl.product_uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for p in tm3 if cb.get(p) for (bl, d) in cb[p].explode(p, p.uom_id._compute_quantity(tm3[p], cb[p].product_uom_id) / cb[p].product_qty)[1] if bl.product_id.is_storable]"/>
+          <t t-set="cl" t-value="[(bl.product_id, bl.uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for p in tm3 if cb.get(p) for (bl, d) in cb[p].explode(p, p.uom_id._compute_quantity(tm3[p], cb[p].uom_id) / cb[p].product_qty)[1] if bl.product_id.is_storable]"/>
           <t t-set="cbring" t-value="[{'p': c, 'need': sum([x[1] for x in cl if x[0] == c]), 'h3': max(0, c.with_context(location=64).free_qty), 'a3': max(0, c.with_context(allowed_company_ids=[3]).free_qty), 'h1': c.with_context(allowed_company_ids=[1]).free_qty} for c in list(dict.fromkeys([x[0] for x in cl if x[0] not in products]))]"/>
           <!-- first from SMBF's own other locations (mv, an internal transfer to the production stock), then from smbfoods -->
           <t t-set="cbring" t-value="[dict(x, short=max(0, x['need'] - x['h3']), o3=max(0, x['a3'] - x['h3'])) for x in cbring]"/>
@@ -132,7 +150,7 @@
           <t t-set="tm1" t-value="{r['p']: r['need1'] for r in rows if r['bom'] and r['need1'] &gt; 0}"/>
           <t t-set="tm1" t-value="{p: max(tm1.get(p, 0), sum([l.x_qty for l in el1 if l.x_product_id == p])) for p in list(tm1) + [l.x_product_id for l in el1]}"/>
           <t t-set="cb1" t-value="E['mrp.bom'].sudo()._bom_find(E['product.product'].sudo().browse([p.id for p in tm1]), company_id=1, bom_type='normal')"/>
-          <t t-set="cl1" t-value="[(bl.product_id, bl.product_uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for p in tm1 if cb1.get(p) for (bl, d) in cb1[p].explode(p, p.uom_id._compute_quantity(tm1[p], cb1[p].product_uom_id) / cb1[p].product_qty)[1] if bl.product_id.is_storable]"/>
+          <t t-set="cl1" t-value="[(bl.product_id, bl.uom_id._compute_quantity(d['qty'], bl.product_id.uom_id)) for p in tm1 if cb1.get(p) for (bl, d) in cb1[p].explode(p, p.uom_id._compute_quantity(tm1[p], cb1[p].uom_id) / cb1[p].product_qty)[1] if bl.product_id.is_storable]"/>
           <t t-set="cm1" t-value="[{'p': c, 'co': 1, 'need': sum([x[1] for x in cl1 if x[0] == c]), 'h3': max(0, c.with_context(location=48).free_qty), 'a3': max(0, c.with_context(allowed_company_ids=[1]).free_qty)} for c in list(dict.fromkeys([x[0] for x in cl1]))]"/>
           <t t-set="cm1" t-value="[dict(x, o3=max(0, x['a3'] - x['h3']), short=max(0, x['need'] - x['h3'])) for x in cm1]"/>
           <t t-set="cm1" t-value="[dict(x, mv=round(min(x['short'], x['o3']), 3)) for x in cm1]"/>
@@ -140,8 +158,9 @@
           <t t-set="cbring" t-value="[x for x in cbring if x['bring'] &gt; 0]"/>
           <t t-set="rows" t-value="[x[3] for x in sorted([(0 if r['need'] &gt; 0 else 1, -r['need'], i, r) for i, r in enumerate(rows)])]"/>
           <h1>Prepare</h1>
+          <div t-if="runsel" class="runsub">Run <t t-out="runcur[0].x_run_no"/> only · <t t-out="runcur[0].x_day_label"/><t t-if="earlyp"> · what the runs before it need is already taken off "On hand"</t></div>
           <div class="sub">Open customer deliveries of both companies · <t t-out="len(moves.mapped('picking_id'))"/> deliveries, <t t-out="len(rows)"/> products · <t t-out="(now + datetime.timedelta(hours=tzh)).strftime('%a %d %b, %H:%M')"/></div>
-          <div t-if="owner and ra and (bring or cbring or cmove)" class="own" id="own" t-att-data-ra="ra">
+          <div t-if="owner and ra and (bring or cbring or cmove) and not runsel" class="own" id="own" t-att-data-ra="ra">
             <div class="oh" t-out="'Short in SMBF, available in smbfoods' if (bring or cbring) else 'Short in the production stock, available in the other warehouse'"/>
             <ul>
               <li t-foreach="bring" t-as="r" t-att-data-pid="r['p'].id" t-att-data-qty="('%g' % round(r['bring'], 3))"><input type="number" class="bq" step="any" min="0" inputmode="decimal" t-att-value="('%g' % round(r['bring'], 3))" t-att-max="('%g' % round(max(0, r['h1'] - r['dem1']), 3))"/> × <t t-out="r['p'].display_name"/> <span class="st">(SMBF needs <t t-out="('%g' % round(r['dem3'], 2))"/>, has <t t-out="('%g' % round(r['h3'], 2))"/>; smbfoods has <t t-out="('%g' % round(r['h1'], 2))"/>, needs <t t-out="('%g' % round(r['dem1'], 2))"/>)</span></li>
@@ -155,7 +174,7 @@
           </div>
           <!-- 8 Dec 2026 (owner): "enter in anything else I need to bring from smbfoods to SMBF that is not necessarily a need
                in the Prepare section" - search any stocked product, set a quantity, same Route A action (smb_bring). -->
-          <div t-if="owner and ra" class="own xt" id="xtra" t-att-data-ra="ra">
+          <div t-if="owner and ra and not runsel" class="own xt" id="xtra" t-att-data-ra="ra">
             <div class="oh">Bring something else from smbfoods</div>
             <div class="st" style="margin-bottom:8px">For anything not listed on this page, for example labels or packaging. Search a product, add it and set the quantity.</div>
             <input type="search" id="xq" class="xq" placeholder="Product name or reference" autocomplete="off"/>
@@ -170,6 +189,8 @@
             <button type="button" class="chip" data-f="buy">Bought in</button>
             <!-- 2 Dec 2026 (owner): the same deliveries as one card per day, and the bake list (view_day_board_page.xml) -->
             <a class="chip" href="/to-make/board" style="text-decoration:none">By day</a>
+            <t t-foreach="[r for r in runs_open if not r.x_left_at and runp[r.id]]" t-as="r"><a t-att-class="'runchip on' if r.id == runsel else 'runchip'" t-att-href="'/to-make?run=%d' % r.id">Run <t t-out="r.x_run_no"/> · <t t-out="r.x_day_label"/> · <t t-out="len(runp[r.id])"/> orders</a></t>
+            <a t-if="runsel" class="runchip" href="/to-make">All runs</a>
             <button type="button" class="mkbtn" id="mkall" style="margin-left:auto" hidden="hidden">Create all MOs</button>
           </div>
           <div class="tbl">
