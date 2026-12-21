@@ -32,6 +32,19 @@ for order in records:
         if abs(diff) < 0.005:
             break
     if abs(diff) >= 0.005:
+        # 21 Dec 2026 (owner): no "Rounding adjustment" line on a customer's document - the cent or two goes into the
+        # unit price of one goods line (a line of one piece first), kept only if the total then matches
+        for c in goods.with_context(smb_fold=True).sorted(lambda l: (l.product_uom_qty, -l.price_total)):
+            old = c.price_unit
+            f = c.product_uom_qty * (1.0 - c.discount / 100.0)
+            if f <= 0:
+                continue
+            c.write({'price_unit': round(old + diff / f, 3)})
+            if abs(round(before - order.amount_total, 2)) < 0.005:
+                break
+            c.write({'price_unit': old})
+        diff = round(before - order.amount_total, 2)
+    if abs(diff) >= 0.005:
         rp = env['product.product'].sudo().search([('default_code', '=', ROUND_CODE)], limit=1)
         if rp:
             order.write({'order_line': [(0, 0, {'product_id': rp.id, 'name': 'Rounding adjustment', 'product_uom_qty': 1, 'price_unit': diff, 'tax_ids': [(6, 0, [])]})]})
