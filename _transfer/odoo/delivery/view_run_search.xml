@@ -1,0 +1,10 @@
+<search string="Delivery runs">
+  <field name="x_name"/>
+  <field name="x_date"/>
+  <filter name="wait_melissa" string="Waiting for Melissa" domain="[('x_handover', '=', 'wait5')]"/>
+  <separator/>
+  <filter name="out" string="Out now" domain="[('x_state', '=', 'sent')]"/>
+  <group>
+    <filter name="g_handover" string="Cash handover" context="{'group_by': 'x_handover'}"/>
+  </group>
+</search>

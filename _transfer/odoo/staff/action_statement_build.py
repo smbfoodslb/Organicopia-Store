@@ -31,7 +31,8 @@ if emp_id and model in ('x_staff_statement', 'x_staff_pin') and res_id:
         rows = ent.filtered(lambda r: r.x_type == key)
         t = sum(rows.mapped('x_amount'))
         e_total += t
-        body += section(title, [(r.x_date.strftime('%d %b'), r.x_name, r.x_amount) for r in rows], t)
+        # 22 Dec 2026 (owner): cash the driver handed to Melissa that she has not accepted yet is marked on its line
+        body += section(title, [(r.x_date.strftime('%d %b'), (r.x_name or '') + (' - handed to Melissa, waiting for her to accept' if key == 'cash' and r.x_run_id.x_handover == 'wait5' else ''), r.x_amount) for r in rows], t)
     net = round(c_total + e_total, 2)
     if net > 0.004:
         head = 'The company owes %s: <b>%s</b>' % (esc(emp.name), money(net))
