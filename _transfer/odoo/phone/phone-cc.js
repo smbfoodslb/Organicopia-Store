@@ -59,6 +59,9 @@
       if (d && (v.charAt(0) === "+" || v.indexOf("00") === 0)) { /* a full international number was typed or pasted: the list follows, the code leaves the box */
         d = d.replace(/^00/, ""); var c = byNumber(d); if (c) { pick(c); d = d.slice(c.code.length); vis.value = d; } }
       d = d.replace(/^0+/, "");
+      /* 22 Dec 2026: Lebanon chosen and the code typed again in the box, without "+" ("961 70 663 332", "9610 3 123 456"):
+         the code must not be doubled (a number saved as +961961... is refused by WhatsApp). No Lebanese number starts with 961. */
+      if (code() === "961" && /^961\d{7,9}$/.test(d)) { var d2 = d.slice(3).replace(/^0+/, ""); if (d2.length === 7 || d2.length === 8) { d = d2; } }
       fit();
       last = d ? "+" + code() + d : ""; real.value = last; }
     function load() { /* the real field -> visible box + country (a saved number, or one a script filled in) */
