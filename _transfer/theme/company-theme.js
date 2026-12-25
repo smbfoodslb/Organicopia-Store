@@ -27,7 +27,10 @@
     return null;
   }
   function css(bg, home) {
-    return (home || '') + '.o_main_navbar{background:' + bg + '!important;color:#fff!important}' +
+    // 25 Dec 2026: on a phone, Odoo makes the top bar transparent while the chat list is open
+    // (.o_web_client.o-mail-discuss-systray-menu-open .o_main_navbar, !important); the white bar text then sat on a
+    // light page. The same, stronger selector keeps the company colour.
+    return (home || '') + '.o_main_navbar,.o_web_client.o-mail-discuss-systray-menu-open .o_main_navbar{background:' + bg + '!important;color:#fff!important}' +
       '.o_main_navbar .o_menu_brand{background:rgba(0,0,0,.22)!important;color:#fff!important}' +
       '.o_main_navbar .o_menu_sections .dropdown-toggle,.o_main_navbar .o_menu_sections .o_nav_entry,.o_main_navbar .o_menu_sections a,.o_main_navbar .o_menu_sections button,.o_main_navbar .o_navbar_apps_menu .dropdown-toggle,.o_main_navbar .o_menu_toggle{background:transparent!important;color:#fff!important}' +
       '.o_main_navbar .o_menu_sections .dropdown-toggle:hover,.o_main_navbar .o_menu_sections .o_nav_entry:hover,.o_main_navbar .o_menu_sections a:hover,.o_main_navbar .o_menu_sections button:hover{background:rgba(255,255,255,.16)!important}' +
