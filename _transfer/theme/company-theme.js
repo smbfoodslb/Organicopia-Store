@@ -34,6 +34,10 @@
       '.o_main_navbar .o_menu_systray>*>*,.o_main_navbar .o_menu_systray .dropdown-toggle,.o_main_navbar .o_menu_systray a,.o_main_navbar .o_menu_systray button,.o_main_navbar .o_menu_systray i,.o_main_navbar .o_menu_systray span{color:#fff!important;background:transparent!important}' +
       '.o_main_navbar .o_menu_systray .badge{color:#fff!important;background:#d0442c!important}' +
       '.o_main_navbar .o_switch_company_menu.dropdown-toggle,.o_main_navbar .o_switch_company_menu .dropdown-toggle{font-weight:700!important}' +
+      // 25 Dec 2026 (owner): on a phone the page name beside the back arrow was dark on the dark bar; it is white now,
+      // and the company label is left out on phones so the page name has the room (the bar colour says which company).
+      '.o_main_navbar .o_navbar_breadcrumbs,.o_main_navbar .o_navbar_breadcrumbs *{color:#fff!important}' +
+      '@media (max-width:767.98px){.o_main_navbar .smb-co{display:none!important}}' +
       '.smb-co{display:inline-flex;align-items:center;align-self:center;margin-left:14px;transform:none!important;pointer-events:none;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.75);white-space:nowrap}';
   }
   // 29 Nov 2026 (owner): a count of the companies ticked in the company switcher, as a round badge on the switcher, like
