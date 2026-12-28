@@ -88,7 +88,7 @@
                only that run's deliveries (taken from the run's saved stop order: stops, courier drop-off orders, grouped
                stops). Runs that go out before it (earlier date, then lower number) are served first: their quantities are
                taken off "On hand". Orders waiting for confirmation and the owner's bring boxes are left out of a run view. -->
-          <t t-set="runs_open" t-value="E['x_delivery_run'].sudo().search([('x_state', 'in', ('draft', 'sent')), ('x_deliveries_done', '=', False)], order='x_date, id')"/>
+          <t t-set="runs_open" t-value="E['x_delivery_run'].sudo().search([('x_state', 'in', ('draft', 'sent')), ('x_deliveries_done', '=', False)], order='x_date, x_seq, id')"/>
           <t t-set="runp" t-value="{r.id: [o['picking'] for s in json.loads(r.x_stop_order or '[]') for o in ([s] + list(s.get('orders') or []) + [({'picking': g} if isinstance(g, int) else g) for g in (s.get('group') or [])]) if isinstance(o, dict) and (o.get('picking') or 0) &gt; 0] for r in runs_open}"/>
           <t t-set="runsel" t-value="int(request.params.get('run')) if str(request.params.get('run') or '').isdigit() else 0"/>
           <t t-set="runsel" t-value="runsel if runsel in runp else 0"/>
@@ -96,7 +96,7 @@
           <!-- "All runs" (/to-make?run=all): the deliveries of every open run that has not left, together -->
           <t t-set="allp" t-value="[pid for r in runs_open if not r.x_left_at for pid in runp[r.id]]"/>
           <t t-set="runall" t-value="bool(allp) and not runsel and request.params.get('run') == 'all'"/>
-          <t t-set="earlyp" t-value="[pid for r in runs_open if runcur and (str(r.x_date or ''), r.id) &lt; (str(runcur[0].x_date or ''), runcur[0].id) for pid in runp[r.id]]"/>
+          <t t-set="earlyp" t-value="[pid for r in runs_open if runcur and (str(r.x_date or ''), r.x_seq, r.id) &lt; (str(runcur[0].x_date or ''), runcur[0].x_seq, runcur[0].id) for pid in runp[r.id]]"/>
           <t t-set="early" t-value="E['stock.move'].sudo().browse([m.id for m in moves if m.picking_id.id in earlyp])"/>
           <t t-set="moves" t-value="E['stock.move'].sudo().browse([m.id for m in moves if m.picking_id.id in runp[runsel]]) if runsel else (E['stock.move'].sudo().browse([m.id for m in moves if m.picking_id.id in allp]) if runall else moves)"/>
           <t t-set="waits" t-value="E['sale.order.line'].sudo().search([('order_id.state', '=', 'sent'), ('order_id.website_id', '!=', False), ('order_id.company_id', 'in', [1, 3]), ('product_id.is_storable', '=', True)])"/>
@@ -195,7 +195,8 @@
             <button type="button" class="chip" data-f="buy">Bought in</button>
             <!-- 2 Dec 2026 (owner): the same deliveries as one card per day, and the bake list (view_day_board_page.xml) -->
             <a class="chip" href="/to-make/board" style="text-decoration:none">By day</a>
-            <t t-foreach="[r for r in runs_open if not r.x_left_at and runp[r.id]]" t-as="r"><a t-att-class="'runchip on' if r.id == runsel else 'runchip'" t-att-href="'/to-make' if r.id == runsel else '/to-make?run=%d' % r.id">Run <t t-out="r.x_run_no"/> · <t t-out="r.x_day_label"/> · <t t-out="len(runp[r.id])"/> orders</a></t>
+            <a class="chip" href="/to-make/runs" style="text-decoration:none">Runs board</a>
+            <t t-foreach="[r for r in runs_open if not r.x_left_at and runp[r.id]]" t-as="r"><a t-att-class="'runchip on' if r.id == runsel else 'runchip'" t-att-href="'/to-make' if r.id == runsel else '/to-make?run=%d' % r.id">Run <t t-out="r.x_run_no"/> · <t t-out="r.x_day_label"/> · <t t-out="len(runp[r.id])"/> orders<t t-if="r.x_plan"> · plan</t></a></t>
             <a t-if="allp" t-att-class="'runchip on' if runall else 'runchip'" t-att-href="'/to-make' if runall else '/to-make?run=all'">All runs</a>
             <button type="button" class="mkbtn" id="mkall" style="margin-left:auto" hidden="hidden">Create all MOs</button>
           </div>

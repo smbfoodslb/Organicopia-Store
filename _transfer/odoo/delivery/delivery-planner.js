@@ -82,7 +82,7 @@
             return { id: CBASE - c.id, cid: c.id, virtual: true, cname: c.x_name || 'Courier', name: (c.x_name || 'Courier') + ' drop-off', collects: !!c.x_collects, fee: c.x_fee || 0, order: '', lat: has ? q.partner_latitude : null, lng: has ? q.partner_longitude : null, pin: 'saved', on: true }; });
         });
       }),
-      rpc('x_delivery_run', 'search_read', [[['x_state', 'in', ['draft', 'sent']]]], { fields: ['x_name', 'x_date', 'x_who', 'x_vehicle', 'x_stop_order', 'x_state', 'x_route_code', 'x_km', 'x_minutes', 'x_stops', 'x_note', 'x_end', 'x_end_lat', 'x_end_lng', 'x_start', 'x_start_lat', 'x_start_lng'], order: 'id desc' })
+      rpc('x_delivery_run', 'search_read', [[['x_state', 'in', ['draft', 'sent']]]], { fields: ['x_name', 'x_date', 'x_who', 'x_vehicle', 'x_stop_order', 'x_state', 'x_route_code', 'x_km', 'x_minutes', 'x_stops', 'x_note', 'x_end', 'x_end_lat', 'x_end_lng', 'x_start', 'x_start_lat', 'x_start_lng', 'x_plan'], order: 'id desc' })
     ]).then(function (r) {
       S.key = (r[0] && r[0].infos && r[0].infos.key) || '';
       S.runs = r[4];
@@ -382,13 +382,17 @@
     S.msg = ''; S.err = '';
     if (!list.length) { S.err = 'Tick at least one stop.'; return render(); }
     if (missing.length && missing[0].virtual) { S.err = missing[0].cname + ' has no map location. In Deliveries, Couriers, link a contact that has a map pin to this courier.'; return render(); }
-    if (missing.length) { S.err = 'No location yet for: ' + missing.map(names).join(', ') + '. Press "Set pin" on the stop, then click its place on the map.'; return render(); }
+    /* 28 Dec 2026 (owner): a run can be saved as a PLAN while customers still have to confirm their location. Stops with no
+       location at all are left out of the route and kept at the end of the list; "Save run" still wants every location. */
+    var noPin = missing.map(function (s) { return s.id; }); list = list.filter(function (s) { return s.lat != null; });
+    if (!list.length) { S.restore = null; S.best = null; S.route = { order: [], legs: [], km: 0, minutes: 0, nopin: noPin }; S.saved = null; drawLine(null); return render(); }
     if (list.length > MAX_STOPS) { S.err = 'A run can hold ' + MAX_STOPS + ' stops (the limit of one Google Maps link). Untick ' + (list.length - MAX_STOPS) + ' and plan them as a second run.'; return render(); }
     if (S.end.mode === 'other' && S.end.lat == null) { S.err = 'Set where the run ends: press "Set end point", then click the place on the map.'; return render(); }
     if (S.start.mode === 'other' && S.start.lat == null) { S.err = 'Set where the run starts: press "Set start point", then click the place on the map.'; return render(); }
     if (S.start.mode === 'first' && !list.some(function (s) { return s.id === S.start.first; })) { S.err = 'Choose the first delivery under "Run starts".'; return render(); }
     var ids = keepOrder && S.restore ? S.restore.slice() : keepOrder && S.route ? S.route.order.slice() : list.map(function (s) { return s.id; });
     S.restore = null;
+    ids = ids.filter(function (id) { return noPin.indexOf(id) < 0; });
     if (S.end.mode === 'last') {
       if (keepOrder) { S.end.last = ids[ids.length - 1]; }
       else {
@@ -401,7 +405,7 @@
     var base = keepOrder ? Promise.resolve(S.route && S.route.base) : compute(ids, false);
     base.then(function (b) {
       return (keepOrder ? compute(ids, false) : (ids.length > 1 ? compute(ids, true) : Promise.resolve(b))).then(function (rt) {
-        rt.base = keepOrder ? b : { km: b.km, minutes: b.minutes }; rt.manual = !!keepOrder; if (!keepOrder) { S.best = { km: rt.km, minutes: rt.minutes }; } S.route = rt; S.saved = null; S.busy = false; drawLine(rt.line); render();
+        rt.base = keepOrder ? b : { km: b.km, minutes: b.minutes }; rt.manual = !!keepOrder; if (!keepOrder) { S.best = { km: rt.km, minutes: rt.minutes }; } rt.nopin = noPin; S.route = rt; S.saved = null; S.busy = false; drawLine(rt.line); render();
       });
     }).catch(function (e) { S.busy = false; S.err = 'Route not calculated: ' + e.message; render(); });
   }
@@ -420,29 +424,36 @@
   function runAction(name, id) {
     return rpc('ir.actions.server', 'run', [[name]], { context: { active_model: 'x_delivery_run', active_id: id, active_ids: [id] } });
   }
-  function save() {
+  function unsure() { return S.route.order.concat(S.route.nopin || []).map(byId).filter(function (s) { return s.pin !== 'saved'; }); }
+  function save(asPlan) {
+    var all = S.route.order.concat(S.route.nopin || []);
     var who = document.getElementById('who').value, veh = document.getElementById('veh').value, day = document.getElementById('day').value;
-    var approx = S.route.order.map(byId).filter(function (s) { return s.pin !== 'saved'; });
+    var approx = unsure();
     S.msg = ''; S.err = '';
-    if (approx.length) { S.err = 'Confirm the pin first for: ' + approx.map(names).join(', ') + ' (orange pins are Google\'s guess from the address).'; return render(); }
+    if (approx.length && !asPlan) { S.err = 'Confirm the location first for: ' + approx.map(names).join(', ') + ' (no location yet, or an orange pin that is only Google\'s guess).' + (!S.run || S.run.x_plan ? ' Until then, press "Save as plan" so the shop sees the orders.' : ''); return render(); }
     var vals = {
       x_start: S.start.mode, x_start_lat: startPoint().lat, x_start_lng: startPoint().lng,
       x_start_label: S.start.mode === 'first' ? 'Starts at the first delivery, then the shop: ' + names(byId(S.route.order[0])) : S.start.mode === 'other' ? 'Starts at another location' : 'At the shop',
       x_end: S.end.mode, x_end_lat: endPoint(S.route.order).lat, x_end_lng: endPoint(S.route.order).lng,
-      x_end_label: S.end.mode === 'last' ? 'Ends at the last delivery: ' + names(byId(S.route.order[S.route.order.length - 1])) : S.end.mode === 'other' ? 'Ends at another location' : 'Back at the shop',
-      x_date: day, x_who: who, x_vehicle: veh, x_stops: S.route.order.length, x_km: Math.round(S.route.km * 10) / 10, x_minutes: S.route.minutes, x_route_url: routeUrl(),
-      x_stop_order: JSON.stringify(S.route.order.map(function (id) { var s = byId(id); return s.virtual ? { picking: s.id, courier: s.cid, name: s.name, lat: s.lat, lng: s.lng, orders: [].concat.apply([], flyOrders(s.cid).map(function (f) { return [{ picking: f.id, ref: f.picking, order: f.order, name: f.name }].concat((f.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: f.order, name: f.name }; })); })) } : { picking: s.id, ref: s.picking, order: s.order, name: s.name, lat: s.lat, lng: s.lng, group: (s.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: s.order, name: s.name }; }).concat([].concat.apply([], members(s.g).filter(function (m) { return m !== s; }).map(function (m) { return [{ picking: m.id, ref: m.picking, order: m.order, name: m.name }].concat((m.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: m.order, name: m.name }; })); }))) }; }))
+      x_end_label: S.end.mode === 'last' && !S.route.order.length ? 'Ends at the last delivery' : S.end.mode === 'last' ? 'Ends at the last delivery: ' + names(byId(S.route.order[S.route.order.length - 1])) : S.end.mode === 'other' ? 'Ends at another location' : 'Back at the shop',
+      x_date: day, x_who: who, x_vehicle: veh, x_stops: all.length, x_plan: !!asPlan, x_km: Math.round(S.route.km * 10) / 10, x_minutes: S.route.minutes, x_route_url: asPlan ? false : routeUrl(),
+      x_stop_order: JSON.stringify(all.map(function (id) { var s = byId(id); return s.virtual ? { picking: s.id, courier: s.cid, name: s.name, lat: s.lat, lng: s.lng, orders: [].concat.apply([], flyOrders(s.cid).map(function (f) { return [{ picking: f.id, ref: f.picking, order: f.order, name: f.name }].concat((f.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: f.order, name: f.name }; })); })) } : { picking: s.id, ref: s.picking, order: s.order, name: s.name, lat: s.lat, lng: s.lng, group: (s.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: s.order, name: s.name }; }).concat([].concat.apply([], members(s.g).filter(function (m) { return m !== s; }).map(function (m) { return [{ picking: m.id, ref: m.picking, order: m.order, name: m.name }].concat((m.more || []).map(function (q) { return { picking: q.id, ref: q.name, order: m.order, name: m.name }; })); }))) }; }))
     };
     var so = JSON.parse(vals.x_stop_order); so.forEach(function (o) { var st = byId(o.picking); if (st && st.pick) { o.pickup = st.partner; o.note = (st.note || '').trim() || 'Pick up or returns'; if (st.pay > 0.005) { o.pay = st.pay; } if (st.get > 0.005) { o.get = st.get; } } }); vals.x_stop_order = JSON.stringify(so);
     S.busy = true; render();
     var p = S.run ? rpc('x_delivery_run', 'write', [[S.run.id], vals]).then(function () { return S.run.id; }) : rpc('x_delivery_run', 'create', [Object.assign({ x_state: 'draft', x_name: 'Delivery run' }, vals)]);
-    p.then(function (id) { id = Array.isArray(id) ? id[0] : id; return runAction(FINISH, id).then(function () { return rpc('x_delivery_run', 'read', [[id]], { fields: ['x_name', 'x_route_code', 'x_state', 'x_driver_phone', 'x_note', 'x_entry_id', 'x_collect_text'] }); }); })
+    p.then(function (id) { id = Array.isArray(id) ? id[0] : id; return runAction(FINISH, id).then(function () { return rpc('x_delivery_run', 'read', [[id]], { fields: ['x_name', 'x_route_code', 'x_plan', 'x_stop_order', 'x_state', 'x_driver_phone', 'x_note', 'x_entry_id', 'x_collect_text'] }); }); })
       .then(function (r) {
         S.run = Object.assign(S.run || {}, r[0]); S.saved = r[0]; S.busy = false;
-        S.msg = 'Saved: ' + r[0].x_name + '. The km are recorded when the run is marked completed.';
+        S.msg = r[0].x_plan ? 'Saved as a plan: ' + r[0].x_name + '. The shop sees it on the Runs board. Nothing goes to the driver until the locations are confirmed and you press "Save run".' : 'Saved: ' + r[0].x_name + '. The km are recorded when the run is marked completed.';
         if (history.replaceState) { history.replaceState(null, '', '?run=' + r[0].id); }
         render();
       }).catch(function (e) { S.busy = false; S.err = 'Not saved: ' + e.message; render(); });
+  }
+  /* a plan that is not needed any more is cancelled, never deleted */
+  function dropPlan() {
+    S.msg = ''; S.err = ''; S.busy = true; render();
+    rpc('x_delivery_run', 'write', [[S.run.id], { x_state: 'cancel' }]).then(function () { location.href = '/delivery-planner'; }).catch(function (e) { S.busy = false; S.err = e.message; render(); });
   }
   function send() {
     S.msg = ''; S.err = ''; S.busy = true; render();
@@ -463,7 +474,7 @@
        list of the other open runs stays on screen while one is being edited - two runs of the same day and driver share a name */
     var runLabel = function (r) {
       var n = 0; try { JSON.parse(r.x_stop_order || '[]').forEach(function (p) { n += 1 + (p.group || []).length; }); } catch (e) { }
-      return '<b>Run ' + r.id + '</b> · ' + esc(String(r.x_name || '').replace(/^(Run \d+ - )?Delivery run /, '')) + ' · ' + n + (n === 1 ? ' stop' : ' stops') + (r.x_state === 'sent' ? ' · sent' : ' · draft'); };
+      return '<b>Run ' + r.id + '</b> · ' + esc(String(r.x_name || '').replace(/^(Run \d+ - )?Delivery run /, '')) + ' · ' + n + (n === 1 ? ' stop' : ' stops') + (r.x_state === 'sent' ? ' · sent' : r.x_plan ? ' · PLAN' : ' · draft'); };
     var others = (S.runs || []).filter(function (r) { return !S.run || r.id !== S.run.id; });
     var list = others.length ? '<div style="margin-top:6px">' + (S.run ? 'Other open runs:' : 'Open runs:') + others.map(function (r) { return '<div><a href="/delivery-planner?run=' + r.id + '">' + runLabel(r) + '</a></div>'; }).join('') + '</div>' : '';
     if (S.run) { h += '<div class="box">Editing ' + runLabel(S.run) + '. <a href="/delivery-planner">Start a new run</a>' + list + '</div>'; }
@@ -561,19 +572,26 @@
     h += '<button class="main" data-a="plan"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Working…' : 'Plan best route') + '</button>';
     if (S.route) {
       var r = S.route, dk = r.base ? r.base.km - r.km : 0, dm = r.base ? r.base.minutes - r.minutes : 0;
-      h += '<h2>Route</h2><div class="box"><div class="big">' + r.order.length + ' stops · ' + r.km.toFixed(1) + ' km · ' + dur(r.minutes) + ' driving</div>' +
+      h += '<h2>Route</h2><div class="box"><div class="big">' + (r.order.length + (r.nopin || []).length) + ' stops · ' + r.km.toFixed(1) + ' km · ' + dur(r.minutes) + ' driving' + (unsure().length ? ' (estimate)' : '') + '</div>' +
         (r.manual ? (!S.best ? '<div class="leg">The saved order.</div>' : '<div class="leg">Your own order. Google\'s best order was ' + (r.km - S.best.km > 0.05 ? (r.km - S.best.km).toFixed(1) + ' km shorter' : 'the same length') + '.</div>') :
           (dk > 0.05 || dm > 0 ? '<div class="leg">Best order saves ' + Math.max(dk, 0).toFixed(1) + ' km and ' + Math.max(dm, 0) + ' min compared with the list order.</div>' : '<div class="leg">The list order was already the best one.</div>')) + '<div style="margin-top:8px">';
       r.order.forEach(function (id, i) {
         var s = byId(id), l = r.legs[i];
-        h += '<div style="margin:6px 0"><span class="num">' + (i + 1) + '</span><b>' + esc(names(s)) + '</b> <span class="leg">' + esc(s.virtual ? flyOrders(s.cid).map(function (f) { return f.order; }).join(', ') : members(s.g).map(function (m) { return m.order; }).join(', ')) + (l ? ' · ' + l.km.toFixed(1) + ' km, ' + l.minutes + ' min from ' + (r.hop && i === 1 ? 'the shop' : S.start.mode === 'other' && i === 0 ? 'the start point' : 'previous') : r.hop && i === 0 ? ' · the run starts here' : '') + '</span> ' +
+        h += '<div style="margin:6px 0"><span class="num">' + (i + 1) + '</span><b>' + esc(names(s)) + '</b> <span class="leg">' + esc(s.virtual ? flyOrders(s.cid).map(function (f) { return f.order; }).join(', ') : members(s.g).map(function (m) { return m.order; }).join(', ')) + (l ? ' · ' + l.km.toFixed(1) + ' km, ' + l.minutes + ' min from ' + (r.hop && i === 1 ? 'the shop' : S.start.mode === 'other' && i === 0 ? 'the start point' : 'previous') : r.hop && i === 0 ? ' · the run starts here' : '') + '</span> ' + (s.pin === 'saved' ? '' : '<span class="tag warn">Location is a guess</span> ') +
           '<button class="small" data-a="up" data-id="' + id + '"' + (i === 0 || (r.hop && i === 1) || S.busy ? ' disabled' : '') + '>▲</button><button class="small" data-a="down" data-id="' + id + '"' + (i === r.order.length - 1 || (r.hop && i === 0) || S.busy ? ' disabled' : '') + '>▼</button></div>';
         if (r.hop && i === 0) { h += '<div class="leg" style="margin:6px 0 6px 4px">Then to the shop to load the other orders: ' + r.hop.km.toFixed(1) + ' km, ' + r.hop.minutes + ' min</div>'; }
       });
+      (r.nopin || []).forEach(function (id, i) { var s = byId(id);
+        h += '<div style="margin:6px 0"><span class="num" style="background:#b5651d">' + (r.order.length + i + 1) + '</span><b>' + esc(names(s)) + '</b> <span class="leg">' + esc(members(s.g).map(function (m) { return m.order; }).join(', ')) + '</span> <span class="tag bad">No location yet · placed last, km not counted</span></div>'; });
       var back = r.legs[r.order.length];
       h += (S.end.mode === 'last' ? '<div class="leg">The run ends at the last delivery. No return leg is counted.</div>' : '<div class="leg">' + (S.end.mode === 'other' ? 'To the end point' : 'Back to the shop') + (back ? ': ' + back.km.toFixed(1) + ' km, ' + back.minutes + ' min' : '') + '</div>') + '</div>' +
-        '<div style="margin-top:10px"><button class="main" data-a="save"' + (S.busy ? ' disabled' : '') + '>' + (S.run ? 'Save changes' : 'Save run') + '</button> <a target="_blank" rel="noopener" href="' + esc(routeUrl()) + '">Preview in Google Maps</a></div></div>';
+        '<div style="margin-top:10px"><button class="main" data-a="save"' + (S.busy ? ' disabled' : '') + '>' + (S.run && !S.run.x_plan ? 'Save changes' : 'Save run') + '</button> ' + (!S.run || S.run.x_plan ? '<button data-a="saveplan"' + (S.busy ? ' disabled' : '') + '>' + (S.run ? 'Save plan changes' : 'Save as plan') + '</button> ' : '') + '<a target="_blank" rel="noopener" href="' + esc(routeUrl()) + '">Preview in Google Maps</a></div></div>';
     }
+    if (S.route && !(S.saved && S.saved.x_route_code)) {
+      if (!S.run || S.run.x_plan) { h += '<div class="leg" style="margin-top:8px">A plan shows the shop which orders go out together, even when a location is not confirmed yet. It cannot be sent to the driver. "Save run" turns it into a real run.</div>'; }
+      if (S.err) { h += '<div class="err">' + esc(S.err) + '</div>'; } if (S.msg) { h += '<div class="msg">' + esc(S.msg) + '</div>'; }
+    }
+    if (S.run && S.run.x_plan) { h += '<div style="margin-top:8px">' + (S.dropAsk ? 'Cancel this plan? The orders stay open. <button class="small" data-a="dropyes">Yes, cancel the plan</button><button class="small" data-a="dropno">Keep it</button>' : '<button class="small" data-a="dropplan">Cancel this plan</button>') + '</div>'; }
     if (S.saved && S.saved.x_route_code) {
       var short = 'https://www.smbfoods-lb.com/r/' + S.saved.x_route_code;
       h += '<div class="box"><b>Link for the driver</b><div class="link"><a target="_blank" rel="noopener" href="' + short + '">' + short + '</a></div>' +
@@ -618,7 +636,11 @@
     else if (a === 'plan') { plan(false); }
     else if (a === 'up') { move(id, -1); }
     else if (a === 'down') { move(id, 1); }
-    else if (a === 'save') { save(); }
+    else if (a === 'save') { save(false); }
+    else if (a === 'saveplan') { save(true); }
+    else if (a === 'dropplan') { S.dropAsk = true; render(); }
+    else if (a === 'dropno') { S.dropAsk = false; render(); }
+    else if (a === 'dropyes') { dropPlan(); }
     else if (a === 'send') { send(); }
     else if (a === 'copy') {
       var link = 'https://www.smbfoods-lb.com/r/' + S.saved.x_route_code;

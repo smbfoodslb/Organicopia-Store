@@ -11,6 +11,17 @@ if not (env.user.has_group('account.group_account_manager') or 111 in env.user.a
 for run in records.sudo():
     who = run.x_who or '7'
     day = run.x_date or datetime.date.today()
+    # 28 Dec 2026 (owner): the order the runs of one day leave in (x_seq, changed on the Runs board); a new run goes last
+    if not run.x_seq:
+        same = env['x_delivery_run'].sudo().search([('x_date', '=', day), ('id', '!=', run.id), ('x_state', '!=', 'cancel')])
+        run.write({'x_seq': max([0] + same.mapped('x_seq')) + 1})
+    # a PLAN (locations not all confirmed) only shows the shop what goes out together: no link, no message, no delivery
+    # lines and no "To collect" entries until it is saved as a run
+    if run.x_plan:
+        run.write({'x_name': 'Run %d - Delivery run %s - %s - plan' % (run.id, day.strftime('%d %b %Y'), NAMES.get(who, '')), 'x_date': day, 'x_who': who,
+                   'x_run_no': str(run.id), 'x_day_label': day.strftime('%a %d %b'), 'x_date_label': 'RUN %d, %s' % (run.id, day.strftime('%a %d %b')),
+                   'x_stops_label': str(run.x_stops or 0), 'x_km_label': '%.1f' % (run.x_km or 0.0)})
+        continue
     minutes = int(run.x_minutes or 0)
     duration = ('%d h %02d min' % (minutes // 60, minutes % 60)) if minutes >= 60 else ('%d min' % minutes)
     phone = PHONES.get(who)

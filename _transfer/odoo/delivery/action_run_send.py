@@ -17,6 +17,8 @@ FINISH = 1400
 if not (env.user.has_group('account.group_account_manager') or 111 in env.user.all_group_ids.ids):
     raise UserError('The delivery planner is for the shop team.')
 for run in records.sudo():
+    if run.x_plan:
+        raise UserError('Run %d is only a plan. Open it in the delivery planner, confirm the locations and press "Save run" first.' % run.id)
     if not run.x_route_code:
         raise UserError('Save the run first.')
     # refresh the texts first, so the collection list reflects payments recorded since the run was saved

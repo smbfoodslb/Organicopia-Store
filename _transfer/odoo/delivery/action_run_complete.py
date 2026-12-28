@@ -23,6 +23,8 @@ for run in records.sudo():
         problem = 'This run is already marked completed.'
     elif run.x_state == 'cancel':
         problem = 'This run was cancelled.'
+    elif run.x_plan:
+        problem = 'This is only a plan. Save it as a run in the delivery planner first.'
     elif not run.x_done_by:
         problem = 'Choose who is marking the run completed.'
     elif km <= 0:

@@ -1,0 +1,152 @@
+<t t-name="website.smb_runs_board">
+  <!-- "Runs board" (owner, 28 Dec 2026): the day's delivery runs in the order they leave, each with its orders, what is
+       ready, what is on each order and whether the driver comes back to the shop. It replaces the screenshot of the planner.
+       Reads x_delivery_run (x_date, then x_seq = the order they leave in, changed here by the owner) and each run's saved
+       stop order. Planned runs (x_plan) are shown too. The page writes only through "Mark Ready" / "Not ready" (the same
+       server actions as the tablet's order list) and the owner's "Earlier" / "Later". It reloads itself every minute.
+       Website page /to-make/runs, same restriction as /to-make. -->
+  <t t-set="E" t-value="request.env"/>
+  <t t-set="internal" t-value="E.user.has_group('base.group_user')"/>
+  <html lang="en">
+    <head>
+      <meta charset="utf-8"/>
+      <meta name="viewport" content="width=device-width, initial-scale=1"/>
+      <meta name="robots" content="noindex, nofollow"/>
+      <title>Runs</title>
+      <style>
+        *{box-sizing:border-box}body{margin:0;background:#f3f3f0;color:#1d2b28;font:16px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+        .wrap{max-width:1600px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+        h1{font-size:24px;margin:4px 0 2px;color:#123d36}h2{font-size:18px;margin:20px 0 10px;color:#123d36}.sub{color:#5d6f6a;font-size:14px}
+        .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+        .chip{border:1px solid #cfd8d5;background:#fff;border-radius:20px;padding:8px 14px;font-weight:600;color:#34443f;text-decoration:none}
+        .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+        .run{background:#fff;border:1px solid #dfe5e2;border-radius:12px;overflow:hidden;min-width:0}
+        .rh{padding:12px 14px;background:#f8faf9;border-bottom:1px solid #eef1f0}
+        .rt{display:flex;justify-content:space-between;gap:8px;align-items:center}.rn{font-weight:800;color:#123d36;font-size:20px}
+        .st{font-size:13px;font-weight:700;border-radius:12px;padding:4px 11px;background:#e6ebe9;color:#34443f;white-space:nowrap}
+        .rs{font-size:14px;color:#5d6f6a;margin-top:4px}.rs b{color:#1d2b28}
+        .run.now{border:2px solid #b5651d}.run.now .st{background:#b5651d;color:#fff}
+        .run.go .st{background:#1d6b3f;color:#fff}.run.gone{opacity:.75}
+        .pl{display:inline-block;font-size:12px;font-weight:700;border-radius:10px;padding:2px 9px;background:#fdecc8;color:#8a5a00}
+        .mv{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+        .sb{border:1px solid #cfd8d5;background:#fff;color:#123d36;border-radius:8px;padding:7px 12px;font:inherit;font-size:14px;font-weight:600;text-decoration:none}
+        .sb[disabled]{opacity:.35}
+        details{border-top:1px solid #f1f3f2}details:first-of-type{border-top:0}
+        summary{list-style:none;display:flex;gap:10px;align-items:center;padding:11px 14px;cursor:pointer}summary::-webkit-details-marker{display:none}
+        .mk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #c9b07a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px}
+        .mk.r{background:#1d9a55;border-color:#1d9a55}
+        .on{min-width:0;flex:1}.on b{font-size:17px}.of{display:block;font-size:13px;color:#5d6f6a}.of .w{color:#8a5a00;font-weight:700}.of .g{color:#1d6b3f;font-weight:700}.of .bad{color:#9b1c1c;font-weight:700}
+        .tw{color:#8a9793;font-size:13px;flex:none}details[open] .tw{visibility:hidden}
+        .in{padding:0 14px 14px 50px}.in ul{margin:0 0 8px;padding:0;list-style:none}.in li{padding:4px 0 4px 40px;border-bottom:1px solid #f1f3f2;position:relative}
+        .in li&gt;b{position:absolute;left:0}.ref{color:#5d6f6a;font-size:13px}
+        .nt{display:block;margin:6px 0;font-size:14px;background:#fff8e1;border:1px solid #f0dc9c;border-radius:6px;padding:6px 9px;color:#6b4a00;white-space:pre-wrap}
+        .btn{background:#123d36;color:#fff;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:700}.btn[disabled]{opacity:.5}
+        .btn.sec{background:#fff;color:#123d36;border:1px solid #cfd8d5}
+        .pick{padding:11px 14px;border-top:1px solid #f1f3f2;font-size:15px}
+        .empty{background:#fff;border:1px solid #dfe5e2;border-radius:12px;padding:28px;text-align:center;color:#5d6f6a}
+        .err{background:#fbdcdc;border-radius:8px;padding:10px 12px;margin-top:12px;color:#9b1c1c;font-weight:600}.foot{color:#5d6f6a;font-size:13px;margin-top:14px}
+        [hidden]{display:none!important}
+      </style>
+    </head>
+    <body>
+      <div class="wrap">
+        <t t-if="not internal"><div class="empty">Please sign in to Odoo to see this page.</div></t>
+        <t t-else="">
+          <t t-set="now" t-value="datetime.datetime.now()"/>
+          <t t-set="tzh" t-value="3 if 4 &lt;= now.month &lt;= 10 else 2"/>
+          <t t-set="today" t-value="(now + datetime.timedelta(hours=tzh)).date()"/>
+          <t t-set="R" t-value="E['x_delivery_run'].sudo()"/>
+          <!-- today and later, plus a run of an earlier day that never left -->
+          <t t-set="runs" t-value="R.search([('x_state', 'in', ('draft', 'sent')), ('x_date', '&lt;', today), ('x_left_at', '=', False), ('x_deliveries_done', '=', False), ('x_reported', '=', False)], order='x_date, x_seq, id') | R.search([('x_state', 'in', ('draft', 'sent', 'done')), ('x_date', '&gt;=', today)], order='x_date, x_seq, id')"/>
+          <t t-set="ST" t-value="{r.id: json.loads(r.x_stop_order or '[]') for r in runs}"/>
+          <!-- one line per order: the stop, the orders joined to it, or the orders of a courier drop-off -->
+          <t t-set="IT" t-value="{r.id: [dict(o, cour=(s.get('name') or 'Courier drop-off') if s.get('orders') is not None else '') for s in ST[r.id] if not s.get('pickup') for o in ((list(s['orders']) if s.get('orders') is not None else [s]) + [g for g in (s.get('group') or []) if isinstance(g, dict)]) if (o.get('picking') or 0) &gt; 0] for r in runs}"/>
+          <t t-set="PU" t-value="{r.id: [s for s in ST[r.id] if s.get('pickup')] for r in runs}"/>
+          <t t-set="PK" t-value="{p.id: p for p in E['stock.picking'].sudo().browse(list(set([o['picking'] for v in IT.values() for o in v]))).exists()}"/>
+          <!-- an order prepared from two warehouses has two transfers: shown once; a cancelled delivery is left out -->
+          <t t-set="IT" t-value="{k: [o for o in v if o['picking'] in PK and PK[o['picking']].state != 'cancel' and PK[o['picking']].sale_id] for k, v in IT.items()}"/>
+          <t t-set="IT" t-value="{k: [o for i, o in enumerate(v) if PK[o['picking']].sale_id.id not in [PK[x['picking']].sale_id.id for x in v[:i]]] for k, v in IT.items()}"/>
+          <t t-set="IT" t-value="{k: [dict(o, so=PK[o['picking']].sale_id, done=PK[o['picking']].state == 'done', ready=bool(PK[o['picking']].state == 'done' or PK[o['picking']].sale_id.x_ready_at), noloc=bool(not o['cour'] and not PK[o['picking']].partner_id.partner_latitude and not PK[o['picking']].partner_id.partner_longitude)) for o in v] for k, v in IT.items()}"/>
+          <t t-set="gone" t-value="{r.id: bool(r.x_left_at or r.x_state == 'done' or r.x_reported == 'all') for r in runs}"/>
+          <t t-set="nr" t-value="{r.id: len([o for o in IT[r.id] if o['ready']]) for r in runs}"/>
+          <!-- what the shop works on now: the first run that has not left and still has an order to prepare -->
+          <t t-set="todo" t-value="[r.id for r in runs if not gone[r.id] and nr[r.id] &lt; len(IT[r.id])]"/>
+          <t t-set="days" t-value="sorted(set([r.x_date for r in runs]))"/>
+          <t t-set="live" t-value="[r for r in runs if not gone[r.id]]"/>
+          <t t-set="also" t-value="{r.id: {o['so'].id: [x.x_run_no or str(x.id) for x in live if x.id != r.id and o['so'].id in [y['so'].id for y in IT[x.id]]] for o in IT[r.id]} for r in live}"/>
+          <t t-set="owner" t-value="E.user.has_group('account.group_account_manager')"/>
+          <t t-set="WHO" t-value="{'5': 'Melissa', '7': 'Serge', 'owner': 'Mustafa'}"/>
+          <t t-set="CO" t-value="{1: 'smbfoods', 3: 'SMBF'}"/>
+          <t t-set="ORD" t-value="['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']"/>
+          <h1>Runs</h1>
+          <div class="sub"><t t-out="(now + datetime.timedelta(hours=tzh)).strftime('%a %d %b, %H:%M')"/> · prepare the runs in this order</div>
+          <div class="chips"><a class="chip" href="/to-make">Prepare table</a><a class="chip" href="/to-make/board">By day</a><a class="chip" t-if="owner" href="/delivery-planner">Delivery planner</a></div>
+          <div class="err" id="err" hidden="hidden"/>
+          <div t-if="not runs" class="empty" style="margin-top:14px">No delivery run is saved for today or later.</div>
+          <t t-foreach="days" t-as="d">
+            <t t-set="dr" t-value="[r for r in runs if r.x_date == d]"/>
+            <h2 t-out="('Today · ' if d == today else 'Tomorrow · ' if d == today + datetime.timedelta(days=1) else 'Did not leave · ' if d &lt; today else '') + d.strftime('%a %d %b')"/>
+            <div class="board">
+              <div t-foreach="dr" t-as="r" t-attf-class="run #{'gone' if gone[r.id] else 'now' if todo and todo[0] == r.id else 'go' if r.id not in todo else ''}" t-att-data-run="r.id" t-att-data-day="str(d)" t-att-data-gone="1 if gone[r.id] else 0">
+                <div class="rh">
+                  <div class="rt"><span class="rn"><t t-out="ORD[r_index] if r_index &lt; 10 else str(r_index + 1)"/> run</span>
+                    <span class="st" t-out="('Back ' + (r.x_back_at + datetime.timedelta(hours=tzh)).strftime('%H:%M')) if r.x_back_at else ('Out since ' + (r.x_left_at + datetime.timedelta(hours=tzh)).strftime('%H:%M')) if r.x_left_at else 'Finished' if gone[r.id] else 'Prepare now' if todo and todo[0] == r.id else 'Ready to go' if r.id not in todo else 'Next'"/></div>
+                  <div class="rs"><t t-if="r.x_plan"><span class="pl">Plan</span> </t>Run <t t-out="r.x_run_no or r.id"/> · <t t-out="WHO.get(r.x_who, '')"/> · <b><t t-out="nr[r.id]"/> of <t t-out="len(IT[r.id])"/> ready</b></div>
+                  <div class="rs" t-out="'Then back to the shop' if (r.x_end or 'shop') == 'shop' else (r.x_end_label or '')"/>
+                  <div class="mv" t-if="not gone[r.id]">
+                    <a class="sb" t-att-href="'/to-make?run=%d' % r.id">What to make</a>
+                    <t t-if="owner"><button type="button" class="sb" data-m="-1" t-att-disabled="'disabled' if r_index == 0 or gone[dr[r_index - 1].id] else None">◀ Earlier</button><button type="button" class="sb" data-m="1" t-att-disabled="'disabled' if r_index == len(dr) - 1 else None">Later ▶</button><a class="sb" t-att-href="'/delivery-planner?run=%d' % r.id">Open</a></t>
+                  </div>
+                </div>
+                <details t-foreach="IT[r.id]" t-as="o" t-att-id="'o%d-%d' % (r.id, o['so'].id)">
+                  <summary><span t-attf-class="mk #{'r' if o['ready'] else ''}" t-out="'✓' if o['ready'] else ''"/>
+                    <span class="on"><b t-out="o.get('name') or o['so'].partner_id.display_name"/>
+                      <span class="of"><t t-out="o['so'].name"/> · <t t-out="CO.get(o['so'].company_id.id, o['so'].company_id.name)"/> · <span t-if="o['done']" class="g">Delivered</span><span t-elif="o['ready']" class="g">Ready</span><span t-else="" class="w">Not ready</span><t t-if="o['cour']"> · <t t-out="o['cour']"/></t><t t-if="o['noloc'] and not gone[r.id]"> · <span class="bad">Location to confirm</span></t><t t-if="r.id in also and also[r.id].get(o['so'].id)"> · <span class="bad">Also in run <t t-out="', '.join(also[r.id][o['so'].id])"/></span></t></span></span>
+                    <span class="tw">Items</span></summary>
+                  <div class="in">
+                    <span class="nt" t-if="o['so'].x_internal_note"><b>Note:</b> <t t-out="o['so'].x_internal_note"/></span>
+                    <ul>
+                      <t t-foreach="o['so'].order_line.sorted(lambda l: (l.sequence, l.id))" t-as="l">
+                        <li t-if="l.display_type == 'line_note'"><span class="nt" t-out="l.name"/></li>
+                        <li t-elif="not l.display_type and l.product_id.type == 'consu' and l.product_uom_qty &gt; 0"><b t-out="'%g' % round(l.product_uom_qty, 2)"/> <span class="ref" t-if="l.product_id.default_code" t-out="l.product_id.default_code"/> <t t-out="l.product_id.name"/><t t-if="l.product_id.product_template_variant_value_ids"> (<t t-out="', '.join(l.product_id.product_template_variant_value_ids.mapped('name'))"/>)</t></li>
+                      </t>
+                    </ul>
+                    <t t-if="not o['done'] and not gone[r.id]">
+                      <button t-if="not o['ready']" type="button" class="btn" t-att-data-so="o['so'].id" t-att-data-co="o['so'].company_id.id" data-act="READYID">Mark Ready</button>
+                      <button t-else="" type="button" class="btn sec" t-att-data-so="o['so'].id" t-att-data-co="o['so'].company_id.id" data-act="NOTREADYID">Not ready</button>
+                    </t>
+                  </div>
+                </details>
+                <div class="pick" t-foreach="PU[r.id]" t-as="s"><b t-out="s.get('name')"/><span class="of">Pick-up: <t t-out="s.get('note') or 'returns or something to fetch'"/></span></div>
+              </div>
+            </div>
+          </t>
+          <div class="foot">Tap an order to see what is on it and to mark it ready. "Plan" means the run is not final: some locations may still have to be confirmed. The page refreshes by itself every minute.</div>
+        </t>
+      </div>
+      <script>
+        (function(){
+          var K='smbRunsOpen';
+          function rpc(model,method,args,kwargs){return fetch('/web/dataset/call_kw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',method:'call',params:{model:model,method:method,args:args,kwargs:kwargs||{}}})}).then(function(r){return r.json();}).then(function(j){if(j.error){throw new Error((j.error.data&amp;&amp;j.error.data.message)||'It did not work.');}return j.result;});}
+          function each(q,f,r){Array.prototype.forEach.call((r||document).querySelectorAll(q),f);}
+          function again(){try{var o=[];each('details[open]',function(d){o.push(d.id);});sessionStorage.setItem(K,JSON.stringify({o:o,y:window.scrollY}));}catch(e){}location.reload();}
+          function fail(e){var x=document.getElementById('err');x.textContent=e.message;x.hidden=false;x.scrollIntoView({block:'center'});}
+          try{var s=JSON.parse(sessionStorage.getItem(K)||'null');sessionStorage.removeItem(K);if(s){s.o.forEach(function(i){var d=document.getElementById(i);if(d){d.open=true;}});window.scrollTo(0,s.y||0);}}catch(e){}
+          var busy=false;
+          document.addEventListener('click',function(e){
+            var b=e.target.closest?e.target.closest('button[data-act],button[data-m]'):null;if(!b||busy){return;}
+            busy=true;b.disabled=true;var p;
+            if(b.getAttribute('data-act')){var so=+b.getAttribute('data-so');
+              p=rpc('ir.actions.server','run',[[+b.getAttribute('data-act')]],{context:{active_model:'sale.order',active_id:so,active_ids:[so],allowed_company_ids:[+b.getAttribute('data-co')]}}).then(function(){var d=b.closest('details');if(d){d.open=false;}});}
+            else{var c=b.closest('.run'),l=[];each('.run',function(r){if(r.getAttribute('data-day')===c.getAttribute('data-day')){l.push(r);}});
+              var i=l.indexOf(c),j=i+(+b.getAttribute('data-m'));if(!l[j]||l[j].getAttribute('data-gone')==='1'){busy=false;b.disabled=false;return;}
+              l.splice(i,1);l.splice(j,0,c);
+              p=l.reduce(function(q,r,n){return q.then(function(){return rpc('x_delivery_run','write',[[+r.getAttribute('data-run')],{x_seq:n+1}]);});},Promise.resolve());}
+            p.then(again).catch(function(x){busy=false;b.disabled=false;fail(x);});
+          });
+          setInterval(function(){if(document.visibilityState==='visible'&amp;&amp;!busy){again();}},60000);
+        })();
+      </script>
+    </body>
+  </html>
+</t>
