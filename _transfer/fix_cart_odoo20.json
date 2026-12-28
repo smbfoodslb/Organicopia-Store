@@ -1,0 +1,10 @@
+[
+[
+"let syncChain = Promise.resolve();\n",
+"// 29 Dec 2026: Odoo 20 answers /shop/cart/add with \"notifications\" (Odoo 19: \"notification_info\"); both are read.\nconst addAnswer = r => { const n = (r && r.notifications) || [], old = (r && r.notification_info) || {}, a = n.find(x => x.type === \"item_added\"), w = n.find(x => x.type === \"warning\");\n  return { line: ((a ? a.data : old).lines || [])[0], warning: w ? w.data && w.data.warning_message : old.warning, quantity: r && r.quantity } };\n// A page brought back with the Back button still holds the basket of before: it is read again from Odoo.\nwindow.addEventListener(\"pageshow\", e => { const nav = performance.getEntriesByType && performance.getEntriesByType(\"navigation\")[0]; if (e.persisted || (nav && nav.type === \"back_forward\")) location.reload() });\nlet syncChain = Promise.resolve();\n"
+],
+[
+"    const r = await rpc(\"/shop/cart/add\", { product_template_id: p.tid, product_id: num, quantity: q });\n    const w = r && r.notification_info && r.notification_info.warning;\n    if (w) { toast(w); if (prev > 0) cart[num] = prev; else delete cart[num]; renderCart(); updateCard(num); return }\n    const ln = r && r.notification_info && r.notification_info.lines && r.notification_info.lines[0];\n    if (ln) LINES[num] = ln.id;\n",
+"    // already in the basket but its line is not known: set the quantity by product, never add on top of it\n    const known = prev > 0, r = known ? await rpc(\"/shop/cart/update\", { line_id: false, product_id: num, quantity: q }) : await rpc(\"/shop/cart/add\", { product_template_id: p.tid, product_id: num, quantity: q });\n    const a = known ? { warning: r && r.warning, quantity: r && r.quantity } : addAnswer(r);\n    if (a.line) LINES[num] = a.line.id;\n    if (a.warning) toast(a.warning);\n    // Odoo's own quantity is the one shown\n    if (typeof a.quantity === \"number\" && a.quantity !== q && cart[num] === q) { if (a.quantity > 0) cart[num] = a.quantity; else { delete cart[num]; delete LINES[num] } renderCart(); updateCard(num) }\n"
+]
+]

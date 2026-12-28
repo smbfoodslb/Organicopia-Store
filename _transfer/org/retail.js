@@ -65,6 +65,11 @@ let cart = {}; Object.entries(CATALOG.cart || {}).forEach(([k, v]) => { if (v.q 
 
 // ---- Odoo cart (server is the source of truth; UI updates optimistically, reverts on refusal)
 const rpc = (url, params) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", method: "call", params }) }).then(r => r.json()).then(j => { if (j.error) throw new Error(j.error.data && j.error.data.message || "Error"); return j.result });
+// 29 Dec 2026: Odoo 20 answers /shop/cart/add with "notifications" (Odoo 19: "notification_info"); both are read.
+const addAnswer = r => { const n = (r && r.notifications) || [], old = (r && r.notification_info) || {}, a = n.find(x => x.type === "item_added"), w = n.find(x => x.type === "warning");
+  return { line: ((a ? a.data : old).lines || [])[0], warning: w ? w.data && w.data.warning_message : old.warning, quantity: r && r.quantity } };
+// A page brought back with the Back button still holds the basket of before: it is read again from Odoo.
+window.addEventListener("pageshow", e => { const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0]; if (e.persisted || (nav && nav.type === "back_forward")) location.reload() });
 let syncChain = Promise.resolve();
 function syncQty(num, q, prev) {
   const p = byNum[num];
@@ -72,11 +77,13 @@ function syncQty(num, q, prev) {
     if (LINES[num] != null) { const r = await rpc("/shop/cart/update", { line_id: LINES[num], quantity: q }); if (q <= 0) { delete LINES[num]; return }
       if (r && r.warning) toast(r.warning); if (r && typeof r.quantity === "number" && r.quantity !== q) { if (r.quantity > 0) cart[num] = r.quantity; else { delete cart[num]; delete LINES[num] } renderCart(); updateCard(num) } return }
     if (q <= 0) return;
-    const r = await rpc("/shop/cart/add", { product_template_id: p.tid, product_id: num, quantity: q });
-    const w = r && r.notification_info && r.notification_info.warning;
-    if (w) { toast(w); if (prev > 0) cart[num] = prev; else delete cart[num]; renderCart(); updateCard(num); return }
-    const ln = r && r.notification_info && r.notification_info.lines && r.notification_info.lines[0];
-    if (ln) LINES[num] = ln.id;
+    // already in the basket but its line is not known: set the quantity by product, never add on top of it
+    const known = prev > 0, r = known ? await rpc("/shop/cart/update", { line_id: false, product_id: num, quantity: q }) : await rpc("/shop/cart/add", { product_template_id: p.tid, product_id: num, quantity: q });
+    const a = known ? { warning: r && r.warning, quantity: r && r.quantity } : addAnswer(r);
+    if (a.line) LINES[num] = a.line.id;
+    if (a.warning) toast(a.warning);
+    // Odoo's own quantity is the one shown
+    if (typeof a.quantity === "number" && a.quantity !== q && cart[num] === q) { if (a.quantity > 0) cart[num] = a.quantity; else { delete cart[num]; delete LINES[num] } renderCart(); updateCard(num) }
   }).then(() => { couponSoon() }).catch(e => { toast("Could not update your basket. Please try again."); console.error(e) });
 }
 
