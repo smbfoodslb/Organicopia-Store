@@ -27,7 +27,10 @@ ORDER_WORDS = ('order', 'ordr', 'talab', '\u0637\u0644\u0628', '\u0627\u0648\u06
 UNSURE = ("don't", 'dont ', 'do not', 'not cancel', "didn't", 'never mind', 'nevermind', ' if ', 'item', 'one of',
           'instead', 'change', 'replace', 'remove', 'except', 'only the', 'part of', 'policy', 'how do', 'how can',
           'how to', 'what happens', 'why ', 'was cancel', 'got cancel', 'been cancel', 'you cancel', 'refund',
-          '\u0644\u0627 \u062a\u0644\u063a', '\u0645\u0627 \u062a\u0644\u063a', '\u0644\u064a\u0634', '\u0645\u0634 ')
+          '\u0644\u0627 \u062a\u0644\u063a', '\u0645\u0627 \u062a\u0644\u063a', '\u0644\u064a\u0634', '\u0645\u0634 ',
+          # 29 Dec 2026 (S01187: "Otherwise i need to cancel the order"): a condition is not a request
+          'otherwise', 'or else', 'unless', 'in case', 'before', 'until', 'might', 'may ', 'maybe', 'possible', 'will have to', 'would have to',
+          'late', 'when ', '?', '\u061f', 'iza', 'aw ', 'wala ', '\u0627\u0630\u0627', '\u0648\u0627\u0644\u0627', '\u0627\u0648 ', '\u0642\u0628\u0644', '\u0645\u0645\u0643\u0646')
 ENTITIES = (('&#39;', "'"), ('&quot;', '"'), ('&amp;', '&'), ('&gt;', '>'), ('&lt;', '<'), ('&nbsp;', ' '))
 MODE = env.context.get('smb_wa_dry')
 DRY = bool(MODE) and MODE != 'reply'
@@ -95,6 +98,13 @@ for wm in records.sudo():
         why = []
         if any(k in text for k in UNSURE) or len(quote) > 220:
             why.append('the message is not a plain request to cancel')
+        # 29 Dec 2026: a customer who is in the middle of a conversation is never cancelled automatically - an earlier cancel message
+        # is still waiting for the owner, or another message came in the last 24 hours (location messages do not count)
+        if o.activity_ids.filtered(lambda a: a.summary == 'WhatsApp: cancel request to check'):
+            why.append('an earlier message about cancelling is still waiting for an answer')
+        recent = env['whatsapp.message'].sudo().search([('message_type', '=', 'inbound'), ('id', '<', wm.id), ('create_date', '>=', now - datetime.timedelta(hours=24)), ('mail_message_id.model', '=', 'discuss.channel'), ('mail_message_id.res_id', '=', channel.id)])
+        if [m for m in recent if 'delivery location' not in strip_html(m.body).lower() and 'maps.' not in str(m.body or '')]:
+            why.append('the customer wrote other messages in the last 24 hours, read them first')
         retail = o.pricelist_id.id not in WHOLESALE_PRICELISTS and (o.website_id.id == RETAIL_SITE or (o.pricelist_id.id in RETAIL_PRICELISTS and not o.partner_id.commercial_partner_id.is_company))
         if not retail:
             why.append('it is a wholesale order')
