@@ -5,10 +5,11 @@ for r in self:
         docs = e.x_invoice_id or e.x_sale_id.order_line.invoice_lines.move_id.filtered(lambda m: m.state == 'posted' and m.move_type == 'out_invoice')
         if docs:
             left = sum(docs.mapped('amount_residual'))
-            over = e.x_paid_meanwhile > 0.005 and e.x_input > e.x_expected + 0.005
+            paid = docs.line_ids.matched_credit_ids.credit_move_id.move_id.filtered(lambda m: m.state == 'posted').sorted('id')
+            over = paid and e.x_paid_meanwhile > 0.005 and e.x_input > e.x_expected + 0.005
             if left < 0.005 or over:
                 how = []
-                for m in docs.line_ids.matched_credit_ids.credit_move_id.move_id.sorted('id'):
+                for m in paid:
                     p = m.origin_payment_id
                     j = p.journal_id
                     by = ('by Whish' if 'whish' in (j.name or '').lower() else 'in cash' if j.type == 'cash' else 'by %s' % j.name) if p else 'by %s' % m.name
