@@ -5,24 +5,6 @@
 # Nothing is sent to anyone and Accounting is not touched. It must never stop a payment from being registered.
 WORDS = {'account': 'on account, do not collect', 'paid': 'PAID, nothing to collect', 'whish': 'pays by Whish, nothing to collect'}
 SHORT = {'account': 'on account', 'paid': 'paid', 'whish': 'Whish'}
-def line_of(rows):
-    # same wording as "Delivery run: finish save"
-    names = []
-    for r in rows:
-        if r[0] and r[0] not in names:
-            names.append(r[0])
-    if len(rows) == 1:
-        return ('collect $%.2f' % rows[0][3]) if rows[0][2] == 'collect' else WORDS[rows[0][2]]
-    lab = lambda r: ('%s %s' % (r[0], r[1])) if len(names) > 1 else r[1]
-    total = sum(r[3] for r in rows if r[2] == 'collect')
-    kinds = set(r[2] for r in rows)
-    if kinds == set(['collect']):
-        return 'collect $%.2f (%s)' % (total, ' + '.join('%s $%.2f' % (lab(r), r[3]) for r in rows))
-    if 'collect' in kinds:
-        return 'collect $%.2f (%s)' % (total, '; '.join(('%s $%.2f' % (lab(r), r[3])) if r[2] == 'collect' else ('%s %s' % (lab(r), SHORT[r[2]])) for r in rows))
-    if len(kinds) == 1:
-        return '%s (%s)' % (WORDS[list(kinds)[0]], ', '.join(lab(r) for r in rows))
-    return 'nothing to collect (%s)' % '; '.join('%s %s' % (lab(r), SHORT[r[2]]) for r in rows)
 E = env['x_staff_entry'].sudo()
 for inv in records.sudo():
     if inv.move_type != 'out_invoice' or inv.state != 'posted':
@@ -75,7 +57,31 @@ for inv in records.sudo():
                     c['amt'] = 0.0 if closed else left
                 old = st.get('what') or ''
                 st['rows'] = rows
-                st['what'] = line_of(rows)
+                # same wording as "Delivery run: finish save"
+                names = []
+                for r in rows:
+                    if r[0] and r[0] not in names:
+                        names.append(r[0])
+                bits = []
+                total = 0.0
+                kinds = []
+                for r in rows:
+                    lab = ('%s %s' % (r[0], r[1])) if len(names) > 1 else r[1]
+                    bits.append([lab, r[2], r[3]])
+                    total += r[3] if r[2] == 'collect' else 0.0
+                    if r[2] not in kinds:
+                        kinds.append(r[2])
+                if len(rows) == 1:
+                    what = ('collect $%.2f' % rows[0][3]) if rows[0][2] == 'collect' else WORDS[rows[0][2]]
+                elif kinds == ['collect']:
+                    what = 'collect $%.2f (%s)' % (total, ' + '.join(['%s $%.2f' % (b[0], b[2]) for b in bits]))
+                elif 'collect' in kinds:
+                    what = 'collect $%.2f (%s)' % (total, '; '.join([('%s $%.2f' % (b[0], b[2])) if b[1] == 'collect' else ('%s %s' % (b[0], SHORT[b[1]])) for b in bits]))
+                elif len(kinds) == 1:
+                    what = '%s (%s)' % (WORDS[kinds[0]], ', '.join([b[0] for b in bits]))
+                else:
+                    what = 'nothing to collect (%s)' % '; '.join(['%s %s' % (b[0], SHORT[b[1]]) for b in bits])
+                st['what'] = what
                 st['collect'] = st['what'].startswith('collect')
                 ctext = ctext.replace('%d) %s: %s' % (st.get('n'), st.get('title'), old), '%d) %s: %s' % (st.get('n'), st.get('title'), st['what']), 1)
                 hit = True
