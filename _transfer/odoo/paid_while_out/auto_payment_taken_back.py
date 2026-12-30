@@ -1,6 +1,6 @@
-# Driver page: a payment that was registered while a run is out is reset to draft or cancelled (owner, 30 Dec 2026). The
+# Driver page: a payment that was registered while a run is out is reset to draft or cancelled (owner, 30 Dec 2026).
+# The customer's entries that followed it are worked out again by "Driver page: payment registered while the run is out".
 # Runs on the payment's journal entry: Odoo frees the invoice before it sets that entry to draft, but after the payment.
-# customer's entries that followed it are worked out again by "Driver page: payment registered while the run is out".
 follow = env['ir.actions.server'].sudo().search([('name', '=', 'Driver page: payment registered while the run is out'), ('state', '=', 'code')], limit=1)
 partners = records.sudo().mapped('origin_payment_id.partner_id.commercial_partner_id')
 if follow and partners:
