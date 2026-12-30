@@ -38,6 +38,6 @@ window.paidWhileOut = async (base, o = {}) => {
     return [id, (await T('base.automation', 'read', [[id], ['action_server_ids']]))[0].action_server_ids];
   };
   out.auto = [await auto('Driver page: payment registered while the run is out', 'auto_payment_while_out.py', 'account.move', 'amount_residual', 'on_create_or_write', "[('move_type', '=', 'out_invoice'), ('state', '=', 'posted')]"),
-    await auto('Driver page: payment taken back while the run is out', 'auto_payment_taken_back.py', 'account.payment', 'state', 'on_write', "[('payment_type', '=', 'inbound'), ('state', 'in', ('draft', 'canceled'))]")];
+    await auto('Driver page: payment taken back while the run is out', 'auto_payment_taken_back.py', 'account.move', 'state', 'on_write', "[('origin_payment_id', '!=', False), ('state', 'in', ('draft', 'cancel'))]")];
   return JSON.stringify(out);
 };
