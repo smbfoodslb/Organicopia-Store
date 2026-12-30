@@ -21,7 +21,7 @@ window.wholesalePrices = async (o) => {
   <xpath expr="//div[@id='contact_us_wrapper']/a" position="attributes"><attribute name="t-if">not website.is_public_user()</attribute></xpath>
   <xpath expr="//div[@id='contact_us_wrapper']/a" position="before">
     <t t-if="website.is_public_user()">
-      <a t-attf-href="/web/login?redirect=#{request.httprequest.path}" class="btn btn-primary flex-grow-1 w-100">Sign in to see prices</a>
+      <a t-attf-href="/web/login?redirect=#{request.httprequest.path}" class="btn btn-primary flex-grow-1 w-100" style="padding:.75rem 1rem;line-height:1.4">Sign in to see prices</a>
       <a href="/wholesale#new-customer" class="small text-decoration-underline mx-auto">New customer? Open an account</a>
     </t>
   </xpath>
@@ -29,8 +29,8 @@ window.wholesalePrices = async (o) => {
   out.v2 = await view('smb.wholesale_signin_tile', 'SMB wholesale: sign in to see prices (catalog)', await id('website_sale.shop_product_buttons'), `<data>
   <xpath expr="//div[hasclass('o_wsale_product_action_row')]//a" position="attributes"><attribute name="t-if">not website.is_public_user()</attribute></xpath>
   <xpath expr="//div[hasclass('o_wsale_product_action_row')]//a" position="before">
-    <a t-if="website.is_public_user()" title="Sign in to see prices" t-attf-href="/web/login?redirect=#{request.httprequest.path}" class="o_wsale_product_btn_primary btn btn-outline-primary smb-signin">
-      <span class="small">Sign in to see prices</span>
+    <a t-if="website.is_public_user()" title="Sign in to see prices" t-attf-href="/web/login?redirect=#{request.httprequest.path}" class="o_wsale_product_btn_primary btn btn-primary smb-signin" style="color:#fff">
+      <span class="small" style="color:#fff">Sign in to see prices</span>
     </a>
   </xpath>
 </data>`);
