@@ -20,11 +20,9 @@ for inv in records.sudo():
             docs = e.x_sale_id.order_line.invoice_lines.move_id.filtered(lambda m: m.state == 'posted' and m.move_type == 'out_invoice') or e.x_invoice_id
             parts = env['account.partial.reconcile'].sudo().search([('debit_move_id.move_id', 'in', docs.ids), ('create_date', '>', e.create_date)], order='id')
             base = round(e.x_expected + e.x_paid_meanwhile, 2)
-            # when a payment is taken back this runs just before its link is removed: what the links say is paid but the
-            # invoice no longer does is not counted
-            alllinks = env['account.partial.reconcile'].sudo().search([('debit_move_id.move_id', 'in', docs.ids)])
-            gone = max(0.0, sum(alllinks.mapped('debit_amount_currency')) - sum(docs.mapped('amount_total')) + sum(docs.mapped('amount_residual')))
-            got = round(max(0.0, min(base, sum(parts.mapped('debit_amount_currency')) - gone)), 2)
+            # a payment just reset to draft or cancelled is still linked at this moment: it does not count any more
+            parts = parts.filtered(lambda p: p.credit_move_id.move_id.state == 'posted')
+            got = round(min(base, sum(parts.mapped('debit_amount_currency'))), 2)
             left = round(base - got, 2)
             if abs(got - e.x_paid_meanwhile) < 0.005:
                 continue
