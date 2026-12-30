@@ -23,19 +23,21 @@ window.paidWhileOut = async (base, o = {}) => {
           document.addEventListener('visibilitychange', again); window.addEventListener('pageshow', function (e) { if (e.persisted) { again(); } });
         ` + V[5269].slice(b); }
   if (o.dry) return JSON.stringify(Object.assign(out, { dry: true }));
-  const mid = async m => (await T('ir.model', 'search', [[['model', '=', m]]]))[0], em = await mid('x_staff_entry'), mv = await mid('account.move');
+  const mid = async m => (await T('ir.model', 'search', [[['model', '=', m]]]))[0], em = await mid('x_staff_entry');
   const fld = async (name, vals) => { const f = await T('ir.model.fields', 'search', [[['model', '=', 'x_staff_entry'], ['name', '=', name]]]); if (f.length) { const { compute, depends } = vals; if (compute) await T('ir.model.fields', 'write', [f, { compute, depends }]); return f[0]; } return (await T('ir.model.fields', 'create', [[Object.assign({ model_id: em, name, state: 'manual' }, vals)]]))[0]; };
   out.f1 = await fld('x_paid_meanwhile', { ttype: 'float', field_description: 'Paid while the run was out' });
   out.f2 = await fld('x_paid_info', { ttype: 'char', field_description: 'Already paid?', store: false, readonly: true, compute: (await get('compute_paid_info.py')).trim(), depends: 'x_type,x_state,x_payment_id,x_input,x_expected,x_paid_meanwhile,x_invoice_id,x_sale_id' });
   for (const id in plan) await T('ir.actions.server', 'write', [[+id], { code: plan[id] }]);
   for (const id in V) await T('ir.ui.view', 'write', [[+id], { arch_db: V[id] }]);
-  const N = 'Driver page: payment registered while the run is out', code = (await get('auto_payment_while_out.py')).trim();
-  let au = await T('base.automation', 'search_read', [[['name', '=', N]], ['id', 'action_server_ids']], { context: { active_test: false } });
-  if (!au.length) {
-    const tf = await T('ir.model.fields', 'search', [[['model', '=', 'account.move'], ['name', '=', 'amount_residual']]]);
-    const id = (await T('base.automation', 'create', [[{ name: N, model_id: mv, trigger: 'on_create_or_write', trigger_field_ids: [[6, 0, tf]], filter_domain: "[('move_type', '=', 'out_invoice'), ('state', '=', 'posted')]", action_server_ids: [[0, 0, { name: N, model_id: mv, state: 'code', code, usage: 'base_automation' }]] }]]))[0];
-    au = await T('base.automation', 'read', [[id], ['id', 'action_server_ids']]);
-  } else await T('ir.actions.server', 'write', [au[0].action_server_ids, { code }]);
-  out.auto = [au[0].id, au[0].action_server_ids];
+  const auto = async (N, file, model, field, trigger, dom) => {
+    const code = (await get(file)).trim();
+    const au = await T('base.automation', 'search_read', [[['name', '=', N]], ['id', 'action_server_ids']], { context: { active_test: false } });
+    if (au.length) { await T('ir.actions.server', 'write', [au[0].action_server_ids, { code }]); return [au[0].id, au[0].action_server_ids]; }
+    const m = await mid(model), tf = await T('ir.model.fields', 'search', [[['model', '=', model], ['name', '=', field]]]);
+    const id = (await T('base.automation', 'create', [[{ name: N, model_id: m, trigger, trigger_field_ids: [[6, 0, tf]], filter_domain: dom, action_server_ids: [[0, 0, { name: N, model_id: m, state: 'code', code, usage: 'base_automation' }]] }]]))[0];
+    return [id, (await T('base.automation', 'read', [[id], ['action_server_ids']]))[0].action_server_ids];
+  };
+  out.auto = [await auto('Driver page: payment registered while the run is out', 'auto_payment_while_out.py', 'account.move', 'amount_residual', 'on_create_or_write', "[('move_type', '=', 'out_invoice'), ('state', '=', 'posted')]"),
+    await auto('Driver page: payment taken back while the run is out', 'auto_payment_taken_back.py', 'account.payment', 'state', 'on_write', "[('payment_type', '=', 'inbound'), ('state', 'in', ('draft', 'canceled'))]")];
   return JSON.stringify(out);
 };
