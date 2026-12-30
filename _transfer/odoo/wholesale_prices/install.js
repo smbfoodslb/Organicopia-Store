@@ -14,7 +14,7 @@ window.wholesalePrices = async (o) => {
   out.visitor = [pp, now]; if (o.dry) return JSON.stringify(out);
   const NAME = 'WHOLESALE visitors (sign in to see prices)';
   let pl = (await T('product.pricelist', 'search', [[['name', '=', NAME]]]))[0];
-  if (!pl) pl = (await T('product.pricelist', 'create', [[{ name: NAME, website_id: 6, currency_id: 1, sequence: 999, selectable: false, item_ids: [[0, 0, { applied_on: '3_global', compute_price: 'fixed', fixed_price: 0, min_quantity: 0 }]] }]]))[0];
+  if (!pl) pl = (await T('product.pricelist', 'create', [[{ name: NAME, website_id: 6, company_id: false, currency_id: 1, sequence: 999, selectable: false, item_ids: [[0, 0, { applied_on: '3_global', compute_price: 'fixed', fixed_price: 0, min_quantity: 0 }]] }]]))[0];
   const view = async (key, name, inherit, arch) => { const v = await T('ir.ui.view', 'search', [[['key', '=', key]]], { context: { active_test: false } }); if (v.length) { await T('ir.ui.view', 'write', [v, { arch_db: arch, active: true }]); return v[0]; } return (await T('ir.ui.view', 'create', [[{ name, key, type: 'qweb', mode: 'extension', inherit_id: inherit, website_id: 6, priority: 99, arch_db: arch }]]))[0]; };
   const id = async (key) => { const v = await T('ir.ui.view', 'search', [[['key', '=', key], ['website_id', '=', false]]]); if (v.length !== 1) throw new Error(key + ' ' + v.length); return v[0]; };
   out.v1 = await view('smb.wholesale_signin_product', 'SMB wholesale: sign in to see prices (product page)', await id('website_sale.cta_wrapper'), `<data>
