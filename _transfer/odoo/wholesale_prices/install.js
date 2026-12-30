@@ -27,8 +27,8 @@ window.wholesalePrices = async (o) => {
   </xpath>
 </data>`);
   out.v2 = await view('smb.wholesale_signin_tile', 'SMB wholesale: sign in to see prices (catalog)', await id('website_sale.shop_product_buttons'), `<data>
-  <xpath expr="//a[@title='Contact us']" position="attributes"><attribute name="t-if">not website.is_public_user()</attribute></xpath>
-  <xpath expr="//a[@title='Contact us']" position="before">
+  <xpath expr="//div[hasclass('o_wsale_product_action_row')]//a" position="attributes"><attribute name="t-if">not website.is_public_user()</attribute></xpath>
+  <xpath expr="//div[hasclass('o_wsale_product_action_row')]//a" position="before">
     <a t-if="website.is_public_user()" title="Sign in to see prices" t-attf-href="/web/login?redirect=#{request.httprequest.path}" class="o_wsale_product_btn_primary btn btn-outline-primary smb-signin">
       <span class="small">Sign in to see prices</span>
     </a>
