@@ -20,7 +20,11 @@ for inv in records.sudo():
             docs = e.x_sale_id.order_line.invoice_lines.move_id.filtered(lambda m: m.state == 'posted' and m.move_type == 'out_invoice') or e.x_invoice_id
             parts = env['account.partial.reconcile'].sudo().search([('debit_move_id.move_id', 'in', docs.ids), ('create_date', '>', e.create_date)], order='id')
             base = round(e.x_expected + e.x_paid_meanwhile, 2)
-            got = round(min(base, sum(parts.mapped('debit_amount_currency'))), 2)
+            # when a payment is taken back this runs just before its link is removed: what the links say is paid but the
+            # invoice no longer does is not counted
+            alllinks = env['account.partial.reconcile'].sudo().search([('debit_move_id.move_id', 'in', docs.ids)])
+            gone = max(0.0, sum(alllinks.mapped('debit_amount_currency')) - sum(docs.mapped('amount_total')) + sum(docs.mapped('amount_residual')))
+            got = round(max(0.0, min(base, sum(parts.mapped('debit_amount_currency')) - gone)), 2)
             left = round(base - got, 2)
             if abs(got - e.x_paid_meanwhile) < 0.005:
                 continue
@@ -44,10 +48,14 @@ for inv in records.sudo():
             ctext = run.x_collect_text or ''
             hit = False
             for st in stops:
-                cash = [c for c in (st.get('cash') or []) if c.get('sale') == e.x_sale_id.id]
-                if not cash or not e.x_sale_id:
+                rows = st.get('rows') or [[c.get('name'), c.get('order'), c.get('mode'), c.get('amt'), c.get('sale')] for c in (st.get('cash') or [])]
+                mine = [r for r in rows if r[4] == e.x_sale_id.id]
+                if not mine or not e.x_sale_id:
                     continue
-                rows = st.get('rows') or [[c.get('name'), c.get('order'), c.get('mode'), c.get('amt'), c.get('sale')] for c in st.get('cash')]
+                cash = [c for c in (st.get('cash') or []) if c.get('sale') == e.x_sale_id.id]
+                if not cash:  # the run was saved again after the payment: the order had no cash box any more
+                    cash = [{'sale': e.x_sale_id.id, 'order': mine[0][1], 'name': mine[0][0]}]
+                    st['cash'] = (st.get('cash') or []) + cash
                 for r in rows:
                     if r[4] == e.x_sale_id.id:
                         r[2] = 'paid' if closed else 'collect'
