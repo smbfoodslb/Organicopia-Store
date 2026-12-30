@@ -4,7 +4,7 @@ def rd(p): return open(R+p).read()
 def rep(s,a,b):
     assert s.count(a)==1,(s.count(a),a[:70]); return s.replace(a,b)
 O=R+'paid_while_out/'
-live=lambda p: rd(p).rstrip('\n') if p.startswith('delivery') else rd(p)
+live=rd
 # ---- 1496
 s=live('staff/action_entry_confirm_recorded.py')
 s=rep(s,"""    pay = r.x_payment_id.sudo()

@@ -220,7 +220,7 @@ for run in records.sudo():
             if line:
                 line.write({'x_name': w[1], 'x_stop': w[2]})
             else:
-                Line.create({'x_run_id': run.id, 'x_picking': w[0], 'x_name': w[1], 'x_stop': w[2], 'x_delivered': True})
+                Line.create({'x_run_id': run.id, 'x_picking': w[0], 'x_name': w[1], 'x_stop': w[2], 'x_delivered': False})
         lines = Line.search([('x_run_id', '=', run.id)])
         vals['x_reported'] = ('all' if all(l.x_report for l in lines) else 'part') if any(l.x_report for l in lines) else False
     # Cash the driver should collect -> "To collect" entries in the tablet's Cash received tile (owner, 24 Nov 2026).

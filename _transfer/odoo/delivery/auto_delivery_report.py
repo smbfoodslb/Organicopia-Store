@@ -32,7 +32,7 @@ for rep in records.sudo():
             text = 'Return or pick-up reported by %s at %s (%s, stop %s)%s. Open "Driver return or pickup" to see the photo%s and enter the invoice.' % (who or 'the driver', partner.display_name or '?', run.x_name, rep.x_stop, (': ' + ret.x_note) if ret.x_note else '', 's' if len(photos) > 1 else '')
             if partner:
                 partner.commercial_partner_id.with_context(mail_activity_quick_update=True).activity_schedule('mail.mail_activity_data_todo', user_id=6, summary='Return to enter: %s' % partner.display_name, note=text)
-            atts = env['ir.attachment'].sudo().create([{'name': 'return-%s-%s.jpg' % (ret.id, n + 1), 'datas': ph, 'res_model': 'x_delivery_return', 'res_id': ret.id, 'mimetype': 'image/jpeg'} for n, ph in enumerate(photos)])
+            atts = env['ir.attachment'].sudo().create([{'name': 'return-%s-%s.jpg' % (ret.id, n + 1), 'raw': b64decode(ph), 'res_model': 'x_delivery_return', 'res_id': ret.id, 'mimetype': 'image/jpeg'} for n, ph in enumerate(photos)])
             if owner.email:
                 env['mail.mail'].sudo().create({'subject': 'Return to enter: %s' % (partner.display_name or run.x_name), 'email_to': owner.email, 'body_html': '<p>%s</p>' % text, 'attachment_ids': [(6, 0, atts.ids)], 'auto_delete': True})
             rep.write({'x_name': 'applied: return %s' % ret.id, 'x_photo1': False, 'x_photo2': False, 'x_photo3': False, 'x_token': False})
@@ -178,7 +178,7 @@ for rep in records.sudo():
                 if rep.x_status == 'delivered':
                     todo = forders.filtered(lambda o: not o.x_courier_handed)
                     if todo:
-                        todo.write({'x_courier_handed': fday})
+                        todo.with_context(smb_driver_report=True).write({'x_courier_handed': fday})  # 17 Dec 2026: the delivery is validated when the owner confirms the run (action 1487)
                     run.message_post(body='Driver reported on the stop list: dropped off with the courier (%s).' % (', '.join(forders.mapped('name')) or 'no order found'))
                 else:
                     back = forders.filtered(lambda o: o.x_courier_handed == fday)
@@ -257,7 +257,7 @@ for rep in records.sudo():
                     if bits[1].strip() == 'whish':
                         entry = env['x_staff_entry'].sudo().search([('x_run_id', '=', run.id), ('x_sale_id', '=', sid), ('x_type', '=', 'cash'), ('x_state', '=', 'expected')], limit=1)
                         if entry:
-                            entry.write({'x_state': 'rejected', 'x_amount': 0.0, 'x_name': (entry.x_name or '').replace('To collect:', 'By Whish, not collected:', 1)})
+                            entry.write({'x_state': 'rejected', 'x_amount': 0.0, 'x_name': (entry.x_name or '').replace('To collect:', 'By Whish, not collected:', 1).replace('Cash received:', 'By Whish, not collected:', 1)})
                         wsale = env['sale.order'].sudo().browse(sid)
                         if wsale.x_collect != 'whish':
                             wsale.write({'x_collect': 'whish'})
