@@ -38,3 +38,7 @@ for r in records:
         if r.x_margin_accepted and (not r.x_accepted_price or abs(r.x_accepted_price - typed) < 0.00005):
             vals['x_accepted_price'] = best[0]
         r.write(vals)
+        # the product's own Sales Price follows RETAIL LB; when it was already set to the price as typed, bring it along
+        t = r.product_tmpl_id or r.product_id.product_tmpl_id
+        if first == 1 and t and abs(t.list_price - typed) < 0.00005:
+            t.write({'list_price': best[0]})
